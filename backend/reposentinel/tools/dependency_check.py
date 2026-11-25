@@ -210,8 +210,11 @@ class DependencyCheckTool(Tool[DependencyCheckInput, DependencyCheckOutput]):
                 "Present but not parsed by this tool: " + ", ".join(output.unsupported_manifests)
             )
         counts = Counter(flag for dep in output.dependencies for flag in dep.flags)
-        if counts:
-            lines.append("Flags: " + ", ".join(f"{flag} x{n}" for flag, n in counts.most_common()))
+        if output.dependencies:
+            # Zeroes are listed too. Left out, "nothing is yanked" reads like "not checked".
+            lines.append(
+                "Counts: " + ", ".join(f"{flag} {counts[flag]}" for flag in DependencyFlag)
+            )
         flagged = sorted((d for d in output.dependencies if d.flags), key=_attention_order)
         lines += [_describe(dep) for dep in flagged[:_MAX_LISTED]]
         if output.dependencies and not flagged:
