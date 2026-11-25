@@ -6,8 +6,8 @@ A short log of choices that are not obvious from the code. Newest phase last.
 
 **Default models differ from the original plan.** The plan named `llama-3.3-70b-versatile` and
 `llama-3.1-8b-instant`. Groq's deprecation page lists both with a shutdown date of 2026-08-16, so the
-defaults are the replacements Groq names: `openai/gpt-oss-120b` and `openai/gpt-oss-20b`. Both are
-environment variables.
+main model is the replacement Groq names, `openai/gpt-oss-120b`. The fallbacks are
+`qwen/qwen3.8-27b` and then `openai/gpt-oss-20b`. All are environment variables.
 
 **The audited repository is treated as hostile.** No repository code is executed. That takes more
 than not calling it, because `python -m` puts the working directory on the import path and analyzers
@@ -64,3 +64,87 @@ cached, so a retry is a real retry.
 **Extra modules beyond the planned layout.** `github_client`, `workspace`, `process`, `analyzers`,
 `manifests` and `repo_ref` exist so that each tool file stays about the tool. `session` builds the
 tools for one run and cleans up after it.
+
+## Phase 2: the agent
+
+**Every failure takes the same path.** Rejected arguments, timeouts, rate limits and missing
+repositories all become observations, and the verifier decides what to do. The executor only chooses
+how long to wait before a retry the verifier asked for. There is no separate repair path for bad
+arguments.
+
+**A retry is for a call that went wrong.** The verdict schema asks first whether the result is sound,
+and code rejects a retry of a sound result. Before this, the model kept retrying calls that had worked
+but had cleared a suspicion. A result that calls for other steps is a replan.
+
+**A review runs once after the last step.** Each step can look fine by itself while the whole falls
+short. The review must list unconfirmed serious issues before it decides whether more evidence is
+needed. Asking for that in prose did not work reliably. Putting it first in the schema did.
+
+**Steps that check a suspicion are worded as a question.** An expected outcome such as "shows the
+vulnerable query" made the verifier reject code that turned out to be harmless. The same observation
+was judged correctly in both replays once the outcome read "shows whether the warning is real".
+
+**The verifier sees the lines that raised a suspicion.** Earlier results are shown as headlines plus
+any line that mentions an argument of the current call. Without them it could not tell that the code
+in front of it was the code that had been flagged.
+
+**Grounding checks more than the id.** A finding can cite a real observation for something it does not
+contain. Code therefore also checks the file, the line and the excerpt, works out whether the source
+was read, and lowers a severity that goes beyond the evidence. Each change is stated in the report.
+
+**Dismissed warnings have their own place.** Without one, the model either reported false alarms or
+silently dropped them. A dismissal must cite an observation that contains source.
+
+**Field order in schemas is deliberate.** Models write fields in order, so the order decides what they
+have settled before they commit: soundness before the verdict, dismissals before findings, evidence
+before severity, the summary last.
+
+**Waiting for a model depends on the call.** A report may wait 45 seconds for the main model, a
+verdict 15. After that the next model is used. A rate-limited model is remembered, so no request is
+wasted on it, and the period is announced once.
+
+**Some provider errors are answers to repair.** Groq returns HTTP 400 when output is not valid JSON or
+when the model tried to call a tool by itself. Both go to the repair loop. A 413, and a 429 that says
+the request is too large, can never succeed on that model, whatever the `retry-after` header says.
+
+**Organization ids are removed from error messages,** because traces are meant to be shared.
+
+**The report has a reserve.** When a budget runs out, a few LLM calls and some time remain for the
+report. If the model cannot be reached at all, a report of plain facts is written. It makes no
+findings, because interpreting results is the model's job.
+
+**Event types beyond the plan.** `step_finished`, `llm_call` and `plan_reviewed` were added. The UI
+needs the first two, and the third makes the review visible.
+
+## Phase 3: faults
+
+**Faults go through the real code.** The timeout really hangs a tool, and the rate limit is a real
+HTTP response on the transport. Tests run the whole agent with real tools for every mode.
+
+## Phase 4: API
+
+**The server starts uvicorn inside `asyncio.run`.** Tools start subprocesses, and on Windows only the
+default event loop can do that.
+
+**A stream ends with an explicit `end` event.** Otherwise a browser would reconnect to a finished run
+forever.
+
+**The report is saved before it is announced,** so a client that hears about it can fetch it.
+
+## Phase 5: frontend
+
+**The UI is derived from events alone.** One reducer turns the event stream into state. A live run, a
+refresh in the middle of a run and a replay from history are therefore the same code path.
+
+**A tool call is one card.** The call, its outcome and the verdict on it are combined, because that is
+how a reader thinks about them.
+
+**The open run is in the URL,** so a refresh returns to it.
+
+**Markdown from the model never renders images or HTML.** It can quote a repository nobody has vetted,
+and an image would be fetched from a server of the repository's choice.
+
+## Phase 6: evaluation
+
+**Cases have an expected ending, not an expected text.** The evaluation checks that a run ends the way
+it should and measures how it got there. Whether findings are correct would need labelled data.

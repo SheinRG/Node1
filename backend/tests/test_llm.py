@@ -76,6 +76,7 @@ async def test_invalid_json_is_repaired_with_the_error_and_more_room():
     assert "not valid JSON" in hooks.repairs[0]
     assert "value: Input should be a valid integer" in hooks.repairs[1]
     assert llm.requests[1].messages[-1]["content"].startswith("Your reply was rejected")
+    assert "all of these fields: value" in llm.requests[1].messages[-1]["content"]
     assert llm.requests[1].max_tokens > llm.requests[0].max_tokens
     assert len(llm.requests[2].messages) == 3  # only the latest bad reply is quoted
 
@@ -349,6 +350,14 @@ async def test_groq_success(provider):
     sent = provider.requests[0]
     assert sent["response_format"] == {"type": "json_object"}
     assert sent["reasoning_effort"] == "low"
+
+
+async def test_a_429_that_waiting_cannot_fix_moves_on_to_another_model(provider):
+    provider.reply(429, {"error": {"message": "Request too large for model `m`"}}, retry_after="9")
+    with pytest.raises(LLMError) as caught:
+        await provider.client.complete(GROQ_REQUEST, "m")
+    assert caught.value.other_model_may_help
+    assert not caught.value.transient
 
 
 @pytest.mark.parametrize("code", ["json_validate_failed", "tool_use_failed"])
