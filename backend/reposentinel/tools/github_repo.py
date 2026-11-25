@@ -1,11 +1,13 @@
 """Tool: look at a repository through GitHub without cloning it."""
 
+from difflib import get_close_matches
 from enum import StrEnum
 from pathlib import PurePosixPath
 from typing import ClassVar, Self
 
 from pydantic import BaseModel, Field, model_validator
 
+from reposentinel.tools.analyzers import is_test_path
 from reposentinel.tools.base import Tool, ToolError, ToolErrorKind, ToolInput, ToolOutput
 from reposentinel.tools.github_client import GitHubClient, RateLimit, RepoMetadata, RepoTree
 from reposentinel.tools.manifests import is_dependency_manifest
@@ -18,6 +20,7 @@ _CI_DIRECTORIES = (".github/workflows/", ".circleci/")
 _MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024
 _MAX_NOTABLE = 40
 _MAX_DIRECTORIES = 12
+_MAX_SIMILAR = 5
 
 
 class GitHubAction(StrEnum):
@@ -142,7 +145,13 @@ class GitHubRepoTool(Tool[GitHubRepoInput, GitHubRepoOutput]):
 
     async def _read_file(self, repo: RepoRef, args: GitHubRepoInput) -> FileContent:
         assert args.path is not None
-        raw = await self._github.read_raw(repo, args.path, _MAX_DOWNLOAD_BYTES)
+        try:
+            raw = await self._github.read_raw(repo, args.path, _MAX_DOWNLOAD_BYTES)
+        except ToolError as exc:
+            if exc.kind is not ToolErrorKind.NOT_FOUND:
+                raise
+            similar = similar_paths(args.path, self._github.known_paths(repo))
+            raise ToolError(exc.kind, exc.message, similar_paths=similar or None) from exc
         if b"\0" in raw:
             raise ToolError(
                 ToolErrorKind.INVALID_INPUT, f"{args.path!r} is a binary file and cannot be read"
@@ -176,6 +185,14 @@ class GitHubRepoTool(Tool[GitHubRepoInput, GitHubRepoOutput]):
         return _summarize_file(output.file)
 
 
+def similar_paths(path: str, known: list[str]) -> list[str]:
+    """Return existing paths that a wrong one may have meant, such as the same file elsewhere."""
+    name = PurePosixPath(path).name
+    same_name = [other for other in known if PurePosixPath(other).name == name]
+    close = get_close_matches(path, known, n=_MAX_SIMILAR, cutoff=0.5)
+    return list(dict.fromkeys([*same_name, *close]))[:_MAX_SIMILAR]
+
+
 def digest_tree(tree: RepoTree) -> TreeInfo:
     """Reduce a raw listing to the facts that matter for planning an audit."""
     python = [entry for entry in tree.entries if entry.path.endswith(".py")]
@@ -194,7 +211,7 @@ def digest_tree(tree: RepoTree) -> TreeInfo:
             for path, count in sorted(per_directory.items(), key=lambda item: -item[1])
         ],
         notable_files=sorted(filter(_is_notable, paths), key=lambda p: (p.count("/"), p)),
-        has_tests=any(_is_test_file(path) for path in paths),
+        has_tests=any(is_test_path(entry.path) for entry in python),
         has_ci=any(_is_ci(path) for path in paths),
         truncated=tree.truncated,
         python_files=[entry.path for entry in python],
@@ -213,12 +230,6 @@ def _is_notable(path: str) -> bool:
 
 def _is_ci(path: str) -> bool:
     return path.startswith(_CI_DIRECTORIES) or path.lower() in _CI_FILES
-
-
-def _is_test_file(path: str) -> bool:
-    parsed = PurePosixPath(path)
-    in_test_directory = any(part in {"test", "tests"} for part in parsed.parts[:-1])
-    return parsed.suffix == ".py" and (in_test_directory or parsed.name.startswith("test_"))
 
 
 def _take_whole_lines(lines: list[str], max_chars: int) -> list[str]:

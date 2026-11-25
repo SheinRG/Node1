@@ -196,6 +196,27 @@ async def test_read_file_rejects_binary_and_out_of_range(tool):
 
 
 @respx.mock
+async def test_a_wrong_path_suggests_real_ones(tool):
+    tree = [
+        {"path": path, "type": "blob", "size": 1}
+        for path in ("records.py", "src/pkg/core.py", "LICENSE")
+    ]
+    respx.get(TREE_URL).respond(json={"tree": tree})
+    respx.get(url__startswith=RAW_URL).respond(404, text="404: Not Found")
+
+    with pytest.raises(ToolError) as before:
+        await tool.invoke(call("read_file", path="pkg/core.py"))
+    assert before.value.details == {}, "nothing is fetched just to make a suggestion"
+
+    await tool.invoke(call("list_tree"))
+    for wrong, right in (("pkg/core.py", "src/pkg/core.py"), ("records/__init__.py", "records.py")):
+        with pytest.raises(ToolError) as caught:
+            await tool.invoke(call("read_file", path=wrong))
+        assert caught.value.kind is ToolErrorKind.NOT_FOUND
+        assert right in caught.value.details["similar_paths"]
+
+
+@respx.mock
 async def test_huge_download_is_stopped(tool):
     respx.get(RAW_URL + "big.py").respond(content=b"x" * (2 * 1024 * 1024 + 1))
     with pytest.raises(ToolError) as caught:

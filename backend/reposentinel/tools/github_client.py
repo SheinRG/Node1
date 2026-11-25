@@ -109,6 +109,11 @@ class GitHubClient:
                 )
             return self._trees[repo]
 
+    def known_paths(self, repo: RepoRef) -> list[str]:
+        """Return the paths of a tree that has been fetched already, without fetching one."""
+        tree = self._trees.get(repo)
+        return [entry.path for entry in tree.entries] if tree else []
+
     async def read_raw(self, repo: RepoRef, path: str, max_bytes: int) -> bytes:
         """Download one file from the default branch.
 
