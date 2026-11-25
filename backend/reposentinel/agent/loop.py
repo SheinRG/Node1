@@ -23,7 +23,6 @@ from reposentinel.agent.events import (
     PlanCreated,
     PlanReviewed,
     PlanRevised,
-    ReportReady,
     Retry,
     RunFailed,
     RunFinished,
@@ -302,9 +301,6 @@ class AuditAgent:
             self.recorder.resolve("Report written without interpretation", stage="report")
             status = RunStatus.PARTIAL
             report = self.reporter.write_without_model(status.value, reason)
-        self.recorder.emit(
-            ReportReady(summary=report.summary, findings_by_severity=report.findings_by_severity())
-        )
         return RunOutcome(self.state.run_id, status, report=report)
 
     def _status(self) -> RunStatus:
