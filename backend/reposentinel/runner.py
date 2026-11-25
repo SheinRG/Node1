@@ -11,7 +11,13 @@ from pathlib import Path
 
 from reposentinel.agent.analyzer import GoalAnalyzer
 from reposentinel.agent.budget import Budget, BudgetLimits
-from reposentinel.agent.events import EventBus, FaultInjected, RunFailed, RunStarted
+from reposentinel.agent.events import (
+    EventBus,
+    FaultInjected,
+    ReportReady,
+    RunFailed,
+    RunStarted,
+)
 from reposentinel.agent.executor import Executor
 from reposentinel.agent.loop import AuditAgent, RunOutcome, RunStatus, finish_event
 from reposentinel.agent.planner import Planner
@@ -93,7 +99,14 @@ async def _run(
         )
     await asyncio.to_thread(save_observations, run_dir, agent.state.store.all())
     if outcome.report:
+        # Saved first, so that whoever hears about the report can also fetch it.
         await asyncio.to_thread(save_report, run_dir, outcome.report)
+        bus.emit(
+            ReportReady(
+                summary=outcome.report.summary,
+                findings_by_severity=outcome.report.findings_by_severity(),
+            )
+        )
     bus.emit(finish_event(outcome, agent.state, time.monotonic() - started))
     return outcome
 
