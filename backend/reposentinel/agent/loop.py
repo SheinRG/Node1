@@ -31,7 +31,7 @@ from reposentinel.agent.events import (
     Verification,
 )
 from reposentinel.agent.executor import Executor, retry_delay
-from reposentinel.agent.planner import PlanDraft, Planner
+from reposentinel.agent.planner import PlanDraft, Planner, ReviewDraft
 from reposentinel.agent.recorder import RunRecorder
 from reposentinel.agent.report import Report
 from reposentinel.agent.reporter import Reporter
@@ -177,7 +177,9 @@ class AuditAgent:
             )
             self.state.limitations.append(f"The result of step {step.id} was not verified.")
             verdict = Verdict(
-                verdict=VerdictKind.CONTINUE, reasoning=f"No verdict was available: {exc}"
+                result_is_sound=observation.ok,
+                verdict=VerdictKind.CONTINUE,
+                reasoning=f"No verdict was available: {exc}",
             )
         self.recorder.emit(
             Verification(
@@ -230,7 +232,7 @@ class AuditAgent:
         outcome = self._apply_revision(draft, verdict.reasoning)
         self.recorder.resolve(outcome, stage="step", step_id=step.id)
 
-    def _apply_revision(self, draft: PlanDraft, reason: str) -> str:
+    def _apply_revision(self, draft: PlanDraft | ReviewDraft, reason: str) -> str:
         """Replace the pending steps and describe what changed."""
         self._budget.spend_replan()
         self.state.stats.replans += 1

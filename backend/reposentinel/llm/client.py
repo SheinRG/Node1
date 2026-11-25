@@ -7,6 +7,7 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
+from itertools import count
 from typing import Any, Protocol
 
 import httpx
@@ -147,12 +148,13 @@ class GroqClient:
 
 
 def _rejected_generation(exc: openai.APIStatusError) -> str | None:
-    """Return the text Groq refused because it was not valid JSON.
+    """Return the text Groq refused because it was not a JSON message.
 
-    Groq reports this as HTTP 400. For us it is an answer that needs repair, not a bad request.
+    Groq reports this as HTTP 400, both for broken JSON and for a model that tried to call a tool by
+    itself. For us it is an answer that needs repair, not a bad request.
     """
     body = exc.body if isinstance(exc.body, dict) else {}
-    if body.get("code") != "json_validate_failed":
+    if body.get("code") not in {"json_validate_failed", "tool_use_failed"}:
         return None
     return str(body.get("failed_generation") or "")
 
@@ -203,7 +205,8 @@ class FallbackLLM:
     For each model: retry transient errors with exponential backoff and jitter. If the wait would
     exceed the caller's patience, move on to the next model. If every model is busy, wait for the
     first one to recover and start again. A rate-limited model is remembered until it is ready,
-    which avoids spending a request on a refusal we can predict.
+    which avoids spending a request on a refusal we can predict. Such a period is announced once,
+    not on every call it affects.
     """
 
     client: LLMClient
@@ -211,9 +214,10 @@ class FallbackLLM:
     on_fallback: FallbackListener = lambda *_: None
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
     clock: Callable[[], float] = time.monotonic
-    attempts_per_model: int = 3
+    attempts_per_model: int = 6
     rounds: int = 3
     _ready_at: dict[str, float] = field(default_factory=dict)
+    _announced: dict[str, float] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.models = list(dict.fromkeys(self.models))
@@ -231,33 +235,44 @@ class FallbackLLM:
                     if not exc.other_model_may_help:
                         raise
                     last_error = exc
-                    if index + 1 < len(self.models):
+                    if index + 1 < len(self.models) and self._is_news(model):
                         self.on_fallback(request.purpose, model, self.models[index + 1], str(exc))
         assert last_error is not None
         raise last_error
 
     async def _complete_on(self, model: str, request: LLMRequest) -> LLMResponse:
-        waiting = self._cooldown(model)
-        if waiting > request.patience_s:
+        """Keep trying one model for as long as the caller is willing to wait for it."""
+        waited = self._cooldown(model)
+        if waited > request.patience_s:
             raise LLMError(
                 LLMErrorKind.RATE_LIMITED,
-                f"{model} is rate limited for another {waiting:.0f}s",
-                retry_after_s=waiting,
+                f"{model} is rate limited for another {waited:.0f}s",
+                retry_after_s=waited,
             )
-        if waiting > 0:
-            await self.sleep(waiting)
-        for attempt in range(self.attempts_per_model):
+        if waited > 0:
+            await self.sleep(waited)
+        for attempt in count():
             try:
                 return await self.client.complete(request, model)
             except LLMError as exc:
                 if exc.kind is LLMErrorKind.RATE_LIMITED and exc.retry_after_s:
                     self._ready_at[model] = self.clock() + exc.retry_after_s
                 delay = _backoff(attempt, exc.retry_after_s)
-                last_attempt = attempt + 1 == self.attempts_per_model
-                if not exc.transient or last_attempt or delay > request.patience_s:
+                out_of_attempts = attempt + 1 >= self.attempts_per_model
+                out_of_patience = waited + delay > request.patience_s
+                if not exc.transient or out_of_attempts or out_of_patience:
                     raise
+                waited += delay
                 await self.sleep(delay)
         raise AssertionError("unreachable")
+
+    def _is_news(self, model: str) -> bool:
+        """Whether this failure has not been announced yet. Only rate limits can repeat."""
+        ready_at = self._ready_at.get(model, 0.0)
+        if ready_at > self.clock() and self._announced.get(model) == ready_at:
+            return False
+        self._announced[model] = ready_at
+        return True
 
     def _cooldown(self, model: str) -> float:
         return max(0.0, self._ready_at.get(model, 0.0) - self.clock())
@@ -267,9 +282,12 @@ class FallbackLLM:
 
 
 def _backoff(attempt: int, retry_after_s: float | None) -> float:
-    """Exponential backoff with jitter, but never sooner than the provider asked for."""
-    delay = float(2**attempt) + random.uniform(0, 0.5)
-    return max(delay, retry_after_s or 0.0)
+    """Exponential backoff with jitter, but never sooner than the provider asked for.
+
+    The jitter is added to the provider's delay as well. Providers round it down, and a retry that
+    arrives a moment too early is refused again.
+    """
+    return max(float(2**attempt), retry_after_s or 0.0) + random.uniform(0.25, 0.75)
 
 
 async def unavailable_models(settings: Settings) -> list[str]:
@@ -294,4 +312,4 @@ async def unavailable_models(settings: Settings) -> list[str]:
         raise LLMError(kind, f"The model list returned HTTP {exc.response.status_code}") from exc
     except (httpx.HTTPError, ValueError, KeyError) as exc:
         raise LLMError(LLMErrorKind.SERVER_ERROR, f"Could not list models: {exc}") from exc
-    return [m for m in (settings.llm_model, settings.llm_fallback_model) if m not in listed]
+    return [model for model in settings.llm_models if model not in listed]

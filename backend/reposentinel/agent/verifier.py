@@ -13,6 +13,8 @@ from reposentinel.tools.base import ToolError, ToolInput
 from reposentinel.tools.registry import ToolRegistry
 
 _OBSERVATION_CHARS = 1800
+_RELATED_CHARS = 160
+_MAX_RELATED = 10
 
 
 class VerdictKind(StrEnum):
@@ -25,8 +27,16 @@ class VerdictKind(StrEnum):
 
 
 class Verdict(BaseModel):
-    """The verifier's decision."""
+    """The verifier's decision.
 
+    Soundness comes first in the schema, because a retry is for a call that went wrong. A call that
+    worked but answered differently than hoped is a reason to continue or to replan. Without this
+    distinction the model kept retrying calls that had simply cleared a suspicion.
+    """
+
+    result_is_sound: bool = Field(
+        description="Whether the call returned what its arguments asked for, whatever it shows"
+    )
     reasoning: str = Field(description="What you saw and why you chose the verdict")
     verdict: VerdictKind
     new_args: dict[str, Any] | None = Field(
@@ -49,14 +59,21 @@ class Verifier:
         write new arguments. New arguments are validated before the verdict is accepted, so a
         retry is never spent on a call that is bound to be rejected.
         """
-        earlier = [o.headline for o in state.store.all() if o.id != observation.id]
+        earlier = [o for o in state.store.all() if o.id != observation.id]
         input_model = self._input_model(step.tool)
         tool_input = input_model.model_json_schema()
         if observation.ok:
             tool_input = {"fields": list(tool_input.get("properties", {}))}
 
         def check(verdict: Verdict) -> str | None:
-            if verdict.verdict is not VerdictKind.RETRY or verdict.new_args is None:
+            if verdict.verdict is not VerdictKind.RETRY:
+                return None
+            if verdict.result_is_sound:
+                return (
+                    "a sound result must not be retried. Choose continue, or replan if it means "
+                    "that other steps are needed"
+                )
+            if verdict.new_args is None:
                 return None
             try:
                 input_model.model_validate(verdict.new_args)
@@ -67,9 +84,11 @@ class Verifier:
         return await self._llm.call_json(
             prompts.verifier_messages(
                 state.goal,
-                step.model_dump(include={"title", "tool", "args", "expected_outcome"}),
+                # The arguments of this attempt, which a retry may have changed from the plan's.
+                step.model_dump(include={"title", "rationale", "tool", "expected_outcome"})
+                | {"args": observation.args, "attempt": step.attempts},
                 observation.for_prompt(_OBSERVATION_CHARS),
-                "\n".join(earlier),
+                "\n".join([*(o.headline for o in earlier), *_related_lines(earlier, observation)]),
                 state.describe_pending(),
                 retries_left=self._budget.retries_left(step.attempts),
                 replans_left=self._budget.replans_left,
@@ -80,7 +99,7 @@ class Verifier:
             Verdict,
             purpose="verifier",
             max_tokens=900,
-            patience_s=6,
+            patience_s=15,
             check=check,
         )
 
@@ -89,6 +108,23 @@ class Verifier:
             return self._registry.get(tool).input_model
         except ToolError:
             return ToolInput
+
+
+def _related_lines(earlier: list[Observation], observation: Observation) -> list[str]:
+    """Return lines of earlier results that mention an argument of this call, such as its path.
+
+    Headlines are not enough to judge a follow-up. Without the line that raised a suspicion, the
+    model cannot tell that the code it is looking at is the code that was suspected.
+    """
+    values = [value for value in observation.args.values() if isinstance(value, str) and value]
+    lines = [
+        f"{other.id}: {line.strip()[:_RELATED_CHARS]}"
+        for other in earlier
+        if other.ok and other.tool != observation.tool
+        for line in other.summary.splitlines()
+        if any(value in line for value in values)
+    ]
+    return lines[:_MAX_RELATED]
 
 
 def _note_if_unchanged(state: RunState, observation: Observation) -> str:

@@ -77,6 +77,7 @@ const NO_STATS: RunStats = {
   tokens_out: 0,
   findings_dropped_ungrounded: 0,
   locations_removed: 0,
+  severities_capped: 0,
 };
 
 export const initialRunState: RunState = {

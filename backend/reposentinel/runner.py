@@ -52,7 +52,7 @@ async def run_audit(
         RunStarted(
             goal=goal,
             inject_failure=fault.value if fault else None,
-            models=[settings.llm_model, settings.llm_fallback_model],
+            models=settings.llm_models,
             prompt_version=PROMPT_VERSION,
         )
     )
@@ -125,8 +125,8 @@ def build_agent(
     state = RunState(run_id=bus.run_id, goal=goal)
     budget = Budget(limits)
     recorder = RunRecorder(state, bus, budget)
-    models = [settings.llm_model, settings.llm_fallback_model]
-    llm = StructuredLLM(FallbackLLM(client, models, recorder.on_fallback, sleep), recorder)
+    fallback_llm = FallbackLLM(client, settings.llm_models, recorder.on_fallback, sleep)
+    llm = StructuredLLM(fallback_llm, recorder)
     return AuditAgent(
         state=state,
         recorder=recorder,

@@ -5,6 +5,7 @@ import asyncio
 import httpx
 import pytest
 from fakes import (
+    FALLBACK,
     GOAL,
     REPO,
     FakeLLM,
@@ -12,6 +13,7 @@ from fakes import (
     finding,
     plan,
     report,
+    review,
     run_agent,
     step,
     verdict,
@@ -110,6 +112,34 @@ async def test_new_arguments_are_checked_before_a_retry_is_spent(repo_dir):
     assert "branch" in run.of("llm_repair")[0].error
 
 
+async def test_a_retry_is_judged_against_its_own_arguments(repo_dir):
+    llm = FakeLLM(
+        planner=[plan([step(action="read_file", path="pkg/a.py")])],
+        verifier=[
+            verdict("retry_with_changes", {"action": "list_tree", "repo_url": REPO}),
+            verdict("continue"),
+        ],
+    )
+    run = await run_agent(llm, repo_dir)
+    second = run.llm.prompts("verifier")[1].split("Step: ")[1].split("\n")[0]
+    assert '"action":"list_tree"' in second
+    assert "read_file" not in second
+
+
+async def test_the_verifier_is_reminded_what_raised_a_suspicion(repo_dir):
+    read = step(action="read_file", path="pkg/a.py")
+    run = await run_agent(FakeLLM(planner=[plan([step("static_analysis"), read])]), repo_dir)
+    assert "obs_1: [high] bandit:B602 pkg/a.py:3" in run.llm.prompts("verifier")[1]
+
+
+async def test_a_sound_result_is_not_retried(repo_dir):
+    contradiction = verdict("retry_with_changes") | {"result_is_sound": True}
+    llm = FakeLLM(planner=[plan([step()])], verifier=[contradiction, verdict("continue")])
+    run = await run_agent(llm, repo_dir)
+    assert run.step_statuses == ["done"]
+    assert "must not be retried" in run.of("llm_repair")[0].error
+
+
 async def test_retries_stop_at_the_cap(repo_dir):
     def not_found(request):
         return httpx.Response(500, json={"message": "boom"})
@@ -202,7 +232,7 @@ async def test_continuing_past_an_error_marks_the_step_failed(repo_dir):
 async def test_the_review_can_ask_for_more_evidence(repo_dir):
     llm = FakeLLM(
         planner=[plan([step()])],
-        reviewer=[plan([step("static_analysis")])],
+        reviewer=[review([step("static_analysis")], ["B602 pkg/a.py:3"])],
     )
     run = await run_agent(llm, repo_dir)
     assert not run.of("plan_reviewed")[0].sufficient
@@ -337,11 +367,11 @@ async def test_a_repeated_provider_problem_is_one_log_entry(repo_dir):
     busy = LLMError(LLMErrorKind.RATE_LIMITED, "429", retry_after_s=300)
     llm = FakeLLM(analyzer=[busy, analysis()])
     run = await run_agent(llm, repo_dir)
-    assert run.report.stats.model_fallbacks == 8
+    assert run.report.stats.model_fallbacks == 1
     entries = [entry for entry in run.report.recovery_log if entry.stage == "llm"]
     assert len(entries) == 1
-    assert entries[0].count == 8
     assert entries[0].outcome.endswith("answered")
+    assert {event.model for event in run.of("llm_call")} == {FALLBACK}
 
 
 def failed(kind, **details):

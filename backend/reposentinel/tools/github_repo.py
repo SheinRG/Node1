@@ -267,4 +267,9 @@ def _summarize_file(file: FileContent) -> str:
     header = f"{file.path} lines {file.start_line}-{file.end_line} of {file.total_lines}"
     if file.truncated:
         header += " (cut at the size limit, request a line range to see more)"
-    return f"{header}\n{file.content}"
+    # Numbered, because a model that has to count lines gets them wrong.
+    numbered = [
+        f"{number}: {line}"
+        for number, line in enumerate(file.content.split("\n"), start=file.start_line)
+    ]
+    return "\n".join([header, *numbered])

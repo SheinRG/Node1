@@ -170,6 +170,13 @@ async def test_read_file_returns_the_requested_lines(tool):
 
 
 @respx.mock
+async def test_source_is_shown_with_line_numbers(tool):
+    respx.get(RAW_URL + "a.py").respond(text="one\ntwo\nthree\n")
+    result = await tool.invoke(call("read_file", path="a.py", start_line=2))
+    assert result.summary.splitlines() == ["a.py lines 2-3 of 3", "2: two", "3: three"]
+
+
+@respx.mock
 async def test_read_file_cuts_at_a_line_boundary_and_says_so(tool):
     respx.get(RAW_URL + "a.py").respond(text="\n".join(["x" * 99] * 50))
     file = (await tool.invoke(call("read_file", path="a.py"))).full.file

@@ -129,6 +129,11 @@ class ConsoleRenderer:
                     item.evidence_ref,
                 )
             self._console.print(table)
+        for item in report.dismissed_warnings:
+            self._line(
+                f"  [dim]dismissed[/] {escape(item.warning)} [dim]{escape(item.reason)} "
+                f"({item.evidence_ref})[/]"
+            )
         for number, item in enumerate(report.top_recommendations, start=1):
             refs = f" ({', '.join(item.finding_ids)})" if item.finding_ids else ""
             self._console.print(f"  {number}. {escape(item.action)}[dim]{refs}[/]")

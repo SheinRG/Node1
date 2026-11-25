@@ -1,6 +1,7 @@
 """Writes the plan, and rewrites the rest of it when results call for that."""
 
 from collections.abc import Callable
+from typing import TypeVar
 
 from pydantic import BaseModel, Field
 
@@ -17,6 +18,23 @@ class PlanDraft(BaseModel):
 
     reasoning: str = Field(description="How the steps together meet the goal, 1 to 3 sentences")
     steps: list[PlannedStep]
+
+
+class ReviewDraft(BaseModel):
+    """The outcome of a review.
+
+    The unconfirmed issues come first in the schema on purpose. Having to list them makes the model
+    look for them before it decides whether the evidence is enough.
+    """
+
+    unconfirmed: list[str] = Field(
+        description="Each serious issue known only from an analyzer message, with file and line"
+    )
+    reasoning: str = Field(description="Why the evidence is or is not enough, 1 to 3 sentences")
+    steps: list[PlannedStep]
+
+
+Revision = TypeVar("Revision", PlanDraft, ReviewDraft)
 
 
 class Planner:
@@ -50,13 +68,15 @@ class Planner:
 
     async def revise(self, state: RunState, reason: str) -> PlanDraft:
         """Return steps to replace the pending ones. An empty list means stop."""
-        return await self._revise(state, reason, purpose="replanner")
+        return await self._revise(state, reason, PlanDraft, purpose="replanner")
 
-    async def review(self, state: RunState) -> PlanDraft:
+    async def review(self, state: RunState) -> ReviewDraft:
         """Return extra steps if the evidence falls short of the goal, and none if it does not."""
-        return await self._revise(state, prompts.REVIEW_REQUEST, purpose="reviewer")
+        return await self._revise(state, prompts.REVIEW_REQUEST, ReviewDraft, purpose="reviewer")
 
-    async def _revise(self, state: RunState, reason: str, purpose: str) -> PlanDraft:
+    async def _revise(
+        self, state: RunState, reason: str, schema: type[Revision], purpose: str
+    ) -> Revision:
         assert state.analysis is not None
         used = len(state.steps) - len(state.pending())
         room = max(0, self._max_steps - used)
@@ -67,21 +87,23 @@ class Planner:
                 state.analysis.model_dump(exclude={"needs_clarification", "question"}),
                 self._registry.describe(),
                 room,
-                PlanDraft.model_json_schema(),
+                schema.model_json_schema(),
                 finished=state.describe_finished(),
                 remaining=state.describe_pending(),
                 reason=reason,
                 observations=observations,
             ),
-            PlanDraft,
+            schema,
             purpose=purpose,
             max_tokens=2500,
             patience_s=30,
             check=self._checker(minimum=0, maximum=room),
         )
 
-    def _checker(self, minimum: int, maximum: int) -> Callable[[PlanDraft], str | None]:
-        def check(draft: PlanDraft) -> str | None:
+    def _checker(
+        self, minimum: int, maximum: int
+    ) -> Callable[[PlanDraft | ReviewDraft], str | None]:
+        def check(draft: PlanDraft | ReviewDraft) -> str | None:
             if not minimum <= len(draft.steps) <= maximum:
                 return f"steps must hold {minimum} to {maximum} items, not {len(draft.steps)}"
             known = self._registry.names()
