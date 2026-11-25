@@ -140,6 +140,22 @@ async def test_a_sound_result_is_not_retried(repo_dir):
     assert "must not be retried" in run.of("llm_repair")[0].error
 
 
+@pytest.mark.parametrize("same", [None, {"repo_url": REPO, "path": "nowhere"}])
+async def test_a_retry_that_is_bound_to_fail_is_sent_back(repo_dir, same):
+    llm = FakeLLM(
+        planner=[plan([step("static_analysis", path="nowhere")])],
+        verifier=[
+            verdict("retry_with_changes", same),
+            verdict("retry_with_changes", {"repo_url": REPO, "path": "pkg"}),
+            verdict("continue"),
+        ],
+    )
+    run = await run_agent(llm, repo_dir)
+    assert "will fail with not_found again" in run.of("llm_repair")[0].error
+    assert run.state.steps[0].attempts == 2
+    assert run.step_statuses == ["retried"]
+
+
 async def test_retries_stop_at_the_cap(repo_dir):
     def not_found(request):
         return httpx.Response(500, json={"message": "boom"})

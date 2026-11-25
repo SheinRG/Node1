@@ -199,9 +199,9 @@ The goals are synthetic and listed in `backend/eval/run_eval.py`. The latest res
 Each tool can also be tried alone, without a model:
 
 ```
-uv run python scripts/try_tool.py github_repo action=list_tree repo_url=github.com/psf/requests
-uv run python scripts/try_tool.py static_analysis repo_url=github.com/psf/requests path=src
-uv run python scripts/try_tool.py dependency_check repo_url=github.com/psf/requests
+uv run python -m scripts.try_tool github_repo action=list_tree repo_url=github.com/psf/requests
+uv run python -m scripts.try_tool static_analysis repo_url=github.com/psf/requests path=src
+uv run python -m scripts.try_tool dependency_check repo_url=github.com/psf/requests
 ```
 
 ## Documentation

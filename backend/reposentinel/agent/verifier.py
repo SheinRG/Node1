@@ -9,12 +9,14 @@ from reposentinel.agent.budget import Budget
 from reposentinel.agent.state import Observation, RunState, Step
 from reposentinel.llm import prompts
 from reposentinel.llm.structured import StructuredLLM, describe_validation_error
-from reposentinel.tools.base import ToolError, ToolInput
+from reposentinel.tools.base import ToolError, ToolErrorKind, ToolInput
 from reposentinel.tools.registry import ToolRegistry
 
 _OBSERVATION_CHARS = 1800
 _RELATED_CHARS = 160
 _MAX_RELATED = 10
+# Errors that the same arguments will always produce.
+_PERMANENT = {ToolErrorKind.NOT_FOUND, ToolErrorKind.INVALID_INPUT, ToolErrorKind.TOO_LARGE}
 
 
 class VerdictKind(StrEnum):
@@ -56,8 +58,8 @@ class Verifier:
         """Return the verdict for one attempt.
 
         The full input schema is included only after a failure, which is when the model may need to
-        write new arguments. New arguments are validated before the verdict is accepted, so a
-        retry is never spent on a call that is bound to be rejected.
+        write new arguments. A retry that is bound to fail is sent back to the model, because its
+        arguments are invalid or because they have just failed for a reason that will not change.
         """
         earlier = [o for o in state.store.all() if o.id != observation.id]
         input_model = self._input_model(step.tool)
@@ -72,6 +74,12 @@ class Verifier:
                 return (
                     "a sound result must not be retried. Choose continue, or replan if it means "
                     "that other steps are needed"
+                )
+            unchanged = verdict.new_args is None or verdict.new_args == observation.args
+            if unchanged and observation.error and observation.error["kind"] in _PERMANENT:
+                return (
+                    f"the same arguments will fail with {observation.error['kind']} again. Give "
+                    "different new_args, or choose skip or replan"
                 )
             if verdict.new_args is None:
                 return None

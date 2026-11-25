@@ -1,7 +1,7 @@
 """Run the CLI for real and keep everything it produced under samples/.
 
-    uv run python scripts/record_sample.py 1-normal-audit "Audit https://github.com/owner/repo"
-    uv run python scripts/record_sample.py 2-timeout "Audit ..." --inject-failure tool_timeout
+    uv run python -m scripts.record_sample 1-normal-audit "Audit https://github.com/owner/repo"
+    uv run python -m scripts.record_sample 2-timeout "Audit ..." --inject-failure tool_timeout
 
 Nothing is edited afterwards. The trace and the report are copied from the run directory as is.
 """

@@ -19,7 +19,14 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
-    config = uvicorn.Config(create_app(), host=args.host, port=args.port, log_level="warning")
+    config = uvicorn.Config(
+        create_app(),
+        host=args.host,
+        port=args.port,
+        log_level="warning",
+        # An open event stream would otherwise hold up Ctrl+C until its run ends.
+        timeout_graceful_shutdown=2,
+    )
     print(f"RepoSentinel is running at http://{args.host}:{args.port} (Ctrl+C to stop)", flush=True)
     try:
         asyncio.run(uvicorn.Server(config).serve())

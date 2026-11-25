@@ -28,10 +28,10 @@ which allows Qwen 1,000 output tokens per minute.
 Run from `backend`:
 
 ```
-uv run python scripts/record_sample.py 1-normal-audit "Audit https://github.com/kennethreitz/records for code quality and security issues and suggest the top fixes."
-uv run python scripts/record_sample.py 2-injected-timeout "Audit https://github.com/pallets/itsdangerous for security issues and suggest the top fixes." --inject-failure tool_timeout
-uv run python scripts/record_sample.py 3-missing-repository "Audit https://github.com/pallets/quicksilver for security issues."
-uv run python scripts/record_sample.py 4-ambiguous-goal "Audit my project for bugs."
+uv run python -m scripts.record_sample 1-normal-audit "Audit https://github.com/kennethreitz/records for code quality and security issues and suggest the top fixes."
+uv run python -m scripts.record_sample 2-injected-timeout "Audit https://github.com/pallets/itsdangerous for security issues and suggest the top fixes." --inject-failure tool_timeout
+uv run python -m scripts.record_sample 3-missing-repository "Audit https://github.com/pallets/quicksilver for security issues."
+uv run python -m scripts.record_sample 4-ambiguous-goal "Audit my project for bugs."
 ```
 
 Running them again will give different wording and may give different findings.
