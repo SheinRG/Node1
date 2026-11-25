@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_model: str = "openai/gpt-oss-120b"
     llm_fallback_model: str = "openai/gpt-oss-20b"
+    llm_reasoning_effort: str | None = "low"
+    llm_timeout_s: float = Field(default=45, gt=0)
 
     github_token: SecretStr | None = None
 
@@ -38,9 +40,18 @@ class Settings(BaseSettings):
     clone_timeout_s: float = Field(default=60, gt=0)
     analyzer_timeout_s: float = Field(default=90, gt=0)
 
+    budget_plan_steps: int = Field(default=10, gt=0)
+    budget_tool_calls: int = Field(default=25, gt=0)
+    budget_llm_calls: int = Field(default=40, gt=0)
+    budget_retries_per_step: int = Field(default=2, ge=0)
+    budget_replans: int = Field(default=2, ge=0)
+    budget_wall_s: float = Field(default=300, gt=0)
+
+    runs_dir: Path = PROJECT_ROOT / "runs"
+    max_concurrent_runs: int = Field(default=2, gt=0)
     log_level: str = "INFO"
 
-    @field_validator("groq_api_key", "github_token", mode="before")
+    @field_validator("groq_api_key", "github_token", "llm_reasoning_effort", mode="before")
     @classmethod
     def _blank_means_unset(cls, value: object) -> object:
         """Treat `GITHUB_TOKEN=` as absent. An empty bearer token makes GitHub return 401."""

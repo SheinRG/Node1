@@ -5,12 +5,16 @@ description = "An autonomous agent that audits Python repositories on GitHub and
 requires-python = ">=3.11"
 dependencies = [
     "bandit>=1.8",
+    "fastapi>=0.115",
     "httpx>=0.28",
+    "openai>=1.60",
     "packaging>=24.2",
     "pydantic>=2.10",
     "pydantic-settings>=2.7",
     "radon>=6.0.1",
+    "rich>=13.9",
     "ruff>=0.14",
+    "uvicorn>=0.34",
 ]
 
 [dependency-groups]

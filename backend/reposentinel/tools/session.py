@@ -1,6 +1,6 @@
 """Builds the tools for one run and releases their resources afterwards."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 import httpx
@@ -16,9 +16,13 @@ from reposentinel.tools.workspace import Workspace
 
 _DEPENDENCY_TIMEOUT_FACTOR = 4
 
+TransportWrapper = Callable[[httpx.AsyncBaseTransport], httpx.AsyncBaseTransport]
+
 
 @asynccontextmanager
-async def tool_session(settings: Settings) -> AsyncIterator[ToolRegistry]:
+async def tool_session(
+    settings: Settings, wrap_transport: TransportWrapper = lambda transport: transport
+) -> AsyncIterator[ToolRegistry]:
     """Yield a registry whose HTTP connections, caches and clones belong to one run.
 
     Nothing is shared between runs. A stale cache or a leftover clone from one audit can therefore
@@ -26,8 +30,11 @@ async def tool_session(settings: Settings) -> AsyncIterator[ToolRegistry]:
     """
     token = settings.github_token.get_secret_value() if settings.github_token else None
     headers = {"User-Agent": f"reposentinel/{__version__}"}
+    transport = wrap_transport(httpx.AsyncHTTPTransport())
     async with (
-        httpx.AsyncClient(timeout=settings.http_timeout_s, headers=headers) as http,
+        httpx.AsyncClient(
+            timeout=settings.http_timeout_s, headers=headers, transport=transport
+        ) as http,
         Workspace(settings.clone_timeout_s) as workspace,
     ):
         github = GitHubClient(http, token)
