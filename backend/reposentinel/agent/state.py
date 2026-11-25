@@ -81,7 +81,7 @@ class Observation(BaseModel):
         return wrap_observation(
             self.id,
             f'step="{self.step_id}" tool="{self.tool}" status="{status}"',
-            f"{args}\n{text}",
+            f"arguments: {args}\nresult:\n{text}",
         )
 
     @property

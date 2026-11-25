@@ -83,7 +83,7 @@ class StructuredLLM:
                 self._hooks.on_llm_repair(purpose, attempt + 1, error)
                 # Only the latest bad output is quoted, so repairs do not grow the prompt. More
                 # room is allowed in case the output was cut off.
-                conversation = [*messages, *_repair_messages(response.text, error)]
+                conversation = [*messages, *_repair_messages(response.text, error, schema)]
                 max_tokens = int(max_tokens * _REPAIR_TOKEN_FACTOR)
         raise StructuredOutputError(
             f"The {purpose} output was still invalid after {self._max_repairs} repairs: {error}"
@@ -111,12 +111,15 @@ def _strip_fence(text: str) -> str:
     return stripped
 
 
-def _repair_messages(bad_output: str, error: str) -> list[Message]:
+def _repair_messages(bad_output: str, error: str, schema: type[BaseModel]) -> list[Message]:
     quoted = bad_output.strip()[:_MAX_QUOTED_OUTPUT]
+    required = schema.model_json_schema().get("required", [])
     request: Message = {
         "role": "user",
         "content": f"Your reply was rejected: {error}\n"
-        "Send the complete corrected JSON object and nothing else.",
+        "Send the complete corrected JSON object and nothing else. "
+        # Small models repeat an omission unless they are told what a complete object looks like.
+        f"It must have all of these fields: {', '.join(required)}.",
     }
     return [{"role": "assistant", "content": quoted}, request] if quoted else [request]
 

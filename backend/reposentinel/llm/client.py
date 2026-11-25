@@ -165,6 +165,9 @@ def _map_status_error(exc: openai.APIStatusError, model: str) -> LLMError:
     if status == 413:
         # Groq also sends `retry-after` here, but the same prompt would never fit.
         return LLMError(LLMErrorKind.TOO_LARGE, message)
+    if status == 429 and "request too large" in message.lower():
+        # Over this model's output quota by itself, so waiting cannot help but another model can.
+        return LLMError(LLMErrorKind.MODEL_UNAVAILABLE, message)
     if status == 429:
         return LLMError(LLMErrorKind.RATE_LIMITED, message, _retry_after(exc))
     if status in {401, 403}:
