@@ -1,0 +1,133 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Code", monospace;
+
+  --color-base: #07090b;
+  --color-raised: #0d1114;
+  --color-accent: #34d399;
+  --color-muted: #8b8b95;
+
+  --color-critical: #fb4f5f;
+  --color-high: #fb8a3c;
+  --color-medium: #f5c04a;
+  --color-low: #5cc2f5;
+  --color-info: #a1a1aa;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-base);
+  }
+
+  body {
+    min-height: 100dvh;
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss03";
+    color: var(--color-zinc-200);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:not(:disabled),
+  summary,
+  label {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--color-accent) 80%, transparent);
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.14) transparent;
+  }
+}
+
+@layer components {
+  /* One light source behind the top edge, and a grid that fades out with it. */
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(60rem 32rem at 50% -8rem, rgb(52 211 153 / 0.11), transparent 70%),
+      radial-gradient(40rem 30rem at 100% 100%, rgb(92 194 245 / 0.05), transparent 70%),
+      var(--color-base);
+  }
+
+  .backdrop::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(70rem 40rem at 50% 0%, black, transparent 80%);
+  }
+
+  .glass {
+    border: 1px solid rgb(255 255 255 / 0.09);
+    background: linear-gradient(rgb(255 255 255 / 0.035), rgb(255 255 255 / 0.015));
+    backdrop-filter: blur(10px);
+  }
+
+  .label {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #8b8b95;
+  }
+
+  .prose-audit {
+    font-size: 0.875rem;
+    line-height: 1.65;
+    color: var(--color-zinc-300);
+    overflow-wrap: anywhere;
+  }
+
+  .prose-audit > * + * {
+    margin-top: 0.75rem;
+  }
+
+  .prose-audit ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+  }
+
+  .prose-audit ol {
+    list-style: decimal;
+    padding-left: 1.25rem;
+  }
+
+  .prose-audit a {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .prose-audit :not(pre) > code {
+    font-family: var(--font-mono);
+    font-size: 0.8125em;
+    padding: 0.1em 0.35em;
+    border-radius: 0.3rem;
+    background: rgb(255 255 255 / 0.07);
+  }
+
+  .prose-audit pre {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    line-height: 1.6;
+    padding: 0.85rem 1rem;
+    border-radius: 0.6rem;
+    border: 1px solid rgb(255 255 255 / 0.08);
+    background: rgb(0 0 0 / 0.45);
+    overflow-x: auto;
+  }
+}
