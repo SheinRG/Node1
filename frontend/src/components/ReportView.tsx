@@ -29,6 +29,7 @@ export function ReportView({ runId }: { runId: string }) {
       <Summary report={report} />
       <Recommendations report={report} />
       <Findings findings={report.findings} />
+      <Dismissed report={report} />
       <RecoveryLog entries={report.recovery_log} />
       <Limitations items={report.limitations} />
     </motion.div>
@@ -160,6 +161,31 @@ function Findings({ findings }: { findings: Finding[] }) {
           </AnimatePresence>
         </ul>
       </LayoutGroup>
+    </motion.section>
+  );
+}
+
+function Dismissed({ report }: { report: Report }) {
+  // Reports written before this field existed do not have it.
+  const dismissed = report.dismissed_warnings ?? [];
+  if (dismissed.length === 0) return null;
+  return (
+    <motion.section variants={item}>
+      <h2 className="label mb-3">Dismissed after reading the code</h2>
+      <ul className="space-y-2.5">
+        {dismissed.map((entry) => (
+          <li
+            key={entry.warning}
+            className="rounded-xl border border-white/[0.07] px-4 py-3 text-[0.8125rem] leading-relaxed"
+          >
+            <p className="text-zinc-300">
+              {entry.warning}
+              <span className="ml-2 font-mono text-xs text-muted">{entry.evidence_ref}</span>
+            </p>
+            <p className="mt-1 text-zinc-400">{entry.reason}</p>
+          </li>
+        ))}
+      </ul>
     </motion.section>
   );
 }

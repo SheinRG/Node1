@@ -35,6 +35,7 @@ export interface RunStats {
   tokens_out: number;
   findings_dropped_ungrounded: number;
   locations_removed: number;
+  severities_capped: number;
 }
 
 export interface GoalAnalysis {
@@ -207,6 +208,8 @@ export interface Finding {
   line: number | null;
   evidence_ref: string;
   evidence_excerpt: string;
+  /** What the finding rests on, worked out by the backend. Null without a location. */
+  basis: "confirmed in code" | "code read, not confirmed" | "analyzer message only" | null;
   why_it_matters: string;
   suggested_fix: string;
 }
@@ -231,6 +234,7 @@ export interface Report {
   prompt_version: string;
   summary: string;
   findings: Finding[];
+  dismissed_warnings: { warning: string; evidence_ref: string; reason: string }[];
   top_recommendations: { action: string; finding_ids: string[] }[];
   recovery_log: RecoveryEntry[];
   limitations: string[];

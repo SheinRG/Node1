@@ -199,12 +199,28 @@ async def test_a_short_rate_limit_is_waited_out(clock):
     assert events == []
 
 
+async def test_several_short_refusals_are_waited_out_within_the_patience(clock):
+    client = FlakyClient(primary=[limited(retry_after=1)] * 4)
+    llm, events = fallback_llm(client, clock)
+    request = LLMRequest([], "reporter", patience_s=45)
+    assert (await llm.complete(request)).model == "primary"
+    assert events == []
+
+
+async def test_the_total_wait_never_exceeds_the_patience(clock):
+    client = FlakyClient(primary=[limited(retry_after=4)] * 9)
+    llm, _ = fallback_llm(client, clock)
+    assert (await llm.complete(REQUEST)).model == "backup"
+    assert sum(clock.slept) <= REQUEST.patience_s
+
+
 async def test_a_cooling_model_is_skipped_and_then_used_again(clock):
     client = FlakyClient(primary=[limited(retry_after=40)])
-    llm, _ = fallback_llm(client, clock)
+    llm, events = fallback_llm(client, clock)
     await llm.complete(REQUEST)
     await llm.complete(REQUEST)
     assert client.calls == ["primary", "backup", "backup"]
+    assert len(events) == 1, "one period is announced once"
     clock.now += 60
     assert (await llm.complete(REQUEST)).model == "primary"
 
@@ -253,6 +269,11 @@ def test_organization_ids_never_reach_a_trace():
     assert "org_01abc" not in str(limited()) + str(
         LLMError(LLMErrorKind.RATE_LIMITED, "limit in organization `org_01abc`")
     )
+
+
+def test_fallback_models_are_tried_in_order_without_repeats():
+    settings = Settings(_env_file=None, llm_model="a", llm_fallback_model=" b, a,c ,")
+    assert settings.llm_models == ["a", "b", "c"]
 
 
 def test_a_missing_key_is_a_clear_error():
@@ -330,8 +351,9 @@ async def test_groq_success(provider):
     assert sent["reasoning_effort"] == "low"
 
 
-async def test_groq_rejected_json_becomes_text_to_repair(provider):
-    error = {"code": "json_validate_failed", "message": "bad", "failed_generation": '{"value": '}
+@pytest.mark.parametrize("code", ["json_validate_failed", "tool_use_failed"])
+async def test_groq_rejected_output_becomes_text_to_repair(provider, code):
+    error = {"code": code, "message": "bad", "failed_generation": '{"value": '}
     provider.reply(400, {"error": error})
     response = await provider.client.complete(GROQ_REQUEST, "m")
     assert response.text == '{"value": '

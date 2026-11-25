@@ -37,11 +37,15 @@ class FindingDraft(BaseModel):
 
     title: str
     category: Category
-    severity: Severity
     file: str | None = None
     line: int | None = None
     evidence_ref: str = Field(description="Observation id such as obs_2")
     evidence_excerpt: str
+    confirmed: bool = Field(
+        default=False,
+        description="True only if an observation shows the source here and it has this problem",
+    )
+    severity: Severity
     why_it_matters: str
     suggested_fix: str
 
@@ -53,19 +57,54 @@ class RecommendationDraft(BaseModel):
     finding_numbers: list[int] = []
 
 
-class ReportDraft(BaseModel):
-    """The part of the report the model writes."""
+class DismissedWarning(BaseModel):
+    """An analyzer warning that turned out to be harmless once the source was read."""
 
-    summary: str
+    warning: str = Field(description="Rule, file and line")
+    evidence_ref: str = Field(description="Observation that shows the source")
+    reason: str
+
+
+class ReportDraft(BaseModel):
+    """The part of the report the model writes.
+
+    The order is deliberate. Deciding first what to dismiss keeps false alarms out of the findings,
+    and writing the summary last makes it agree with them.
+    """
+
+    dismissed: list[DismissedWarning]
     findings: list[FindingDraft] = Field(max_length=MAX_FINDINGS)
     top_recommendations: list[RecommendationDraft] = Field(max_length=5)
     limitations: list[str]
+    summary: str
 
 
-class Finding(FindingDraft):
-    """A finding whose evidence has been checked."""
+class Basis(StrEnum):
+    """What a finding rests on."""
+
+    CONFIRMED = "confirmed in code"
+    READ = "code read, not confirmed"
+    ANALYZER = "analyzer message only"
+
+
+class Finding(BaseModel):
+    """A finding whose evidence has been checked.
+
+    `basis` is worked out by code from what the agent really read. It is None for findings that have
+    no location, such as most of those about dependencies.
+    """
 
     id: str
+    title: str
+    category: Category
+    severity: Severity
+    file: str | None
+    line: int | None
+    evidence_ref: str
+    evidence_excerpt: str
+    basis: Basis | None
+    why_it_matters: str
+    suggested_fix: str
 
 
 class Recommendation(BaseModel):
@@ -100,6 +139,7 @@ class Report(BaseModel):
     summary: str
     plan_overview: list[PlanStepReport]
     findings: list[Finding]
+    dismissed_warnings: list[DismissedWarning]
     top_recommendations: list[Recommendation]
     recovery_log: list[RecoveryEntry]
     limitations: list[str]
@@ -127,6 +167,7 @@ def to_markdown(report: Report) -> str:
         f"## Summary\n\n{report.summary}",
         _recommendations(report),
         _findings(report),
+        _dismissed(report),
         _plan(report),
         _recovery(report),
         "## Limitations\n\n" + ("\n".join(f"- {item}" for item in report.limitations) or "None."),
@@ -165,15 +206,26 @@ def _findings(report: Report) -> str:
         if finding.file:
             line = f":{finding.line}" if finding.line else ""
             location = f" | `{finding.file}{line}`"
+        basis = f" | {finding.basis}" if finding.basis else ""
         parts.append(
             f"### {finding.id}. {finding.title}\n\n"
             f"**{_BADGES[finding.severity]}** | {finding.category}{location} "
-            f"| evidence: `{finding.evidence_ref}`\n\n"
+            f"| evidence: `{finding.evidence_ref}`{basis}\n\n"
             f"{_quote(finding.evidence_excerpt)}\n\n"
             f"**Why it matters:** {finding.why_it_matters}\n\n"
             f"**Suggested fix:** {finding.suggested_fix}"
         )
     return "\n\n".join(parts)
+
+
+def _dismissed(report: Report) -> str:
+    if not report.dismissed_warnings:
+        return "## Dismissed warnings\n\nNone."
+    lines = [
+        f"- **{item.warning}:** {item.reason} (`{item.evidence_ref}`)"
+        for item in report.dismissed_warnings
+    ]
+    return "## Dismissed warnings\n\n" + "\n".join(lines)
 
 
 def _plan(report: Report) -> str:
@@ -209,7 +261,8 @@ def _stats(report: Report) -> str:
         f"model fallbacks {stats.model_fallbacks}, "
         f"tokens {stats.tokens_in} in and {stats.tokens_out} out, "
         f"ungrounded findings dropped {stats.findings_dropped_ungrounded}, "
-        f"unsupported line numbers removed {stats.locations_removed}."
+        f"unsupported line numbers removed {stats.locations_removed}, "
+        f"severities lowered to match the evidence {stats.severities_capped}."
     )
 
 

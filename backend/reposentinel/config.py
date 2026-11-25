@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     groq_api_key: SecretStr | None = None
     llm_base_url: str = "https://api.groq.com/openai/v1"
     llm_model: str = "openai/gpt-oss-120b"
-    llm_fallback_model: str = "openai/gpt-oss-20b"
+    llm_fallback_model: str = "qwen/qwen3.8-27b,openai/gpt-oss-20b"
     llm_reasoning_effort: str | None = "low"
     llm_timeout_s: float = Field(default=45, gt=0)
 
@@ -50,6 +50,12 @@ class Settings(BaseSettings):
     runs_dir: Path = PROJECT_ROOT / "runs"
     max_concurrent_runs: int = Field(default=2, gt=0)
     log_level: str = "INFO"
+
+    @property
+    def llm_models(self) -> list[str]:
+        """The main model followed by the fallbacks, in the order they are tried."""
+        fallbacks = [name.strip() for name in self.llm_fallback_model.split(",")]
+        return list(dict.fromkeys([self.llm_model, *filter(None, fallbacks)]))
 
     @field_validator("groq_api_key", "github_token", "llm_reasoning_effort", mode="before")
     @classmethod

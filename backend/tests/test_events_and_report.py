@@ -67,6 +67,7 @@ async def test_markdown_report_has_every_section(repo_dir, tmp_path):  # noqa: F
         "## Summary",
         "## Top recommendations",
         "## Findings (1)",
+        "## Dismissed warnings",
         "## What the agent did",
         "## Recovery log",
         "## Limitations",

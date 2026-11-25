@@ -10,6 +10,8 @@ from pydantic import BaseModel, Field
 
 from reposentinel.llm.prompts import wrap_observation
 
+_CUT_MARK = "\n[The rest of this result is stored and will be used, but is not shown here.]"
+
 
 class StepStatus(StrEnum):
     """Where a step stands. `retried` means it succeeded, but not on the first attempt."""
@@ -73,7 +75,7 @@ class Observation(BaseModel):
 
     def for_prompt(self, limit: int) -> str:
         """Render for a prompt, cut to a size and delimited as untrusted data."""
-        text = self.summary if len(self.summary) <= limit else self.summary[:limit] + " [cut]"
+        text = self.summary if len(self.summary) <= limit else self.summary[:limit] + _CUT_MARK
         status = "ok" if self.ok else "error"
         args = json.dumps(self.args, separators=(",", ":"))[:200]
         return wrap_observation(
@@ -163,6 +165,7 @@ class RunStats(BaseModel):
     tokens_out: int = 0
     findings_dropped_ungrounded: int = 0
     locations_removed: int = 0
+    severities_capped: int = 0
 
 
 @dataclass

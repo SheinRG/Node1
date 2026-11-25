@@ -22,7 +22,7 @@ from reposentinel.tools.static_analysis import StaticAnalysisTool
 
 REPO = "https://github.com/acme/widget"
 GOAL = f"Audit {REPO} for security issues"
-PRIMARY, FALLBACK = "openai/gpt-oss-120b", "openai/gpt-oss-20b"
+PRIMARY, FALLBACK = Settings(_env_file=None).llm_models[:2]
 
 Reply = Any
 """A dict or string to return, an exception to raise, or a function of the request."""
@@ -36,7 +36,7 @@ class FakeLLM:
             "analyzer": [analysis()],
             "planner": [plan()],
             "verifier": [verdict("continue")],
-            "reviewer": [plan([])],
+            "reviewer": [review([])],
             "replanner": [plan([])],
             "reporter": [report()],
         } | script
@@ -90,8 +90,13 @@ def plan(steps: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     return {"reasoning": "because", "steps": DEFAULT_STEPS if steps is None else steps}
 
 
+def review(steps: list[dict[str, Any]], unconfirmed: list[str] | None = None) -> dict[str, Any]:
+    return {"unconfirmed": unconfirmed or [], "reasoning": "because", "steps": steps}
+
+
 def verdict(kind: str, new_args: dict[str, Any] | None = None, why: str = "why") -> dict[str, Any]:
-    return {"reasoning": why, "verdict": kind, "new_args": new_args}
+    sound = kind in {"continue", "replan"}
+    return {"result_is_sound": sound, "reasoning": why, "verdict": kind, "new_args": new_args}
 
 
 def finding(**overrides: Any) -> dict[str, Any]:
@@ -111,6 +116,7 @@ def finding(**overrides: Any) -> dict[str, Any]:
 
 def report(findings: list[dict[str, Any]] | None = None, **overrides: Any) -> dict[str, Any]:
     base = {
+        "dismissed": [],
         "summary": "One issue was found.",
         "findings": [finding()] if findings is None else findings,
         "top_recommendations": [{"action": "Fix the shell call", "finding_numbers": [1]}],

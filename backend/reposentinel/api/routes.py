@@ -144,7 +144,7 @@ async def _check_health(settings: Settings) -> Health:
     base: dict[str, Any] = {
         "version": __version__,
         "api_key_configured": settings.groq_api_key is not None,
-        "models": [settings.llm_model, settings.llm_fallback_model],
+        "models": settings.llm_models,
     }
     try:
         missing = await unavailable_models(settings)

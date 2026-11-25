@@ -4,7 +4,7 @@ import logging
 from datetime import UTC, datetime
 
 from reposentinel.agent.events import FindingDropped
-from reposentinel.agent.grounding import GroundingResult, ground_findings
+from reposentinel.agent.grounding import GroundingResult, ground_dismissed, ground_findings
 from reposentinel.agent.recorder import RunRecorder
 from reposentinel.agent.report import (
     MAX_FINDINGS,
@@ -43,7 +43,15 @@ class Reporter:
             summary=draft.summary,
             grounded=grounded,
             draft=draft,
-            limitations=[*draft.limitations, *state.limitations],
+            limitations=[
+                *draft.limitations,
+                *state.limitations,
+                *(
+                    f"{finding.id} was rated {proposed} at first. It was lowered to "
+                    f"{finding.severity}, because the source does not confirm it."
+                    for finding, proposed in grounded.severity_changes
+                ),
+            ],
         )
 
     def write_without_model(self, status: str, reason: str) -> Report:
@@ -99,6 +107,7 @@ class Reporter:
         stats = self._recorder.state.stats
         stats.findings_dropped_ungrounded += len(grounded.dropped)
         stats.locations_removed += grounded.locations_removed
+        stats.severities_capped += len(grounded.severity_changes)
         for dropped in grounded.dropped:
             logger.info("Dropped finding %r: %s", dropped.title, dropped.reason)
             self._recorder.emit(
@@ -164,6 +173,7 @@ def _assemble(
             for step in state.steps
         ],
         findings=grounded.findings,
+        dismissed_warnings=ground_dismissed(draft.dismissed, state.store) if draft else [],
         top_recommendations=grounded.recommendations(draft.top_recommendations) if draft else [],
         recovery_log=state.recovery,
         limitations=list(dict.fromkeys(limitations)),

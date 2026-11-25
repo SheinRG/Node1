@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ScanEye } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { memo, useState } from "react";
 import { fade, lift, softSpring, spring } from "../lib/motion";
@@ -31,6 +31,16 @@ export const FindingCard = memo(function FindingCard({ finding }: { finding: Fin
             <span>{finding.category}</span>
             {location && <span className="truncate font-mono">{location}</span>}
             <span className="font-mono">{finding.evidence_ref}</span>
+            {finding.basis && (
+              <span
+                className={`flex items-center gap-1 ${finding.basis === "confirmed in code" ? "text-accent" : ""}`}
+              >
+                {finding.basis !== "analyzer message only" && (
+                  <ScanEye className="size-3" aria-hidden />
+                )}
+                {finding.basis}
+              </span>
+            )}
           </span>
         </span>
         <motion.span animate={{ rotate: open ? 180 : 0 }} transition={spring}>
