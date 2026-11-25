@@ -1,0 +1,55 @@
+"""Runtime configuration. Every tunable value comes from the environment or `.env`."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    """Application settings.
+
+    The `.env` path is absolute so that the CLI, the API server and the tests all read the
+    same file no matter which directory they are started from.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=PROJECT_ROOT / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    groq_api_key: SecretStr | None = None
+    llm_base_url: str = "https://api.groq.com/openai/v1"
+    llm_model: str = "openai/gpt-oss-120b"
+    llm_fallback_model: str = "openai/gpt-oss-20b"
+
+    github_token: SecretStr | None = None
+
+    max_repo_size_mb: int = Field(default=50, gt=0)
+    max_file_kb: int = Field(default=100, gt=0)
+    max_packages: int = Field(default=60, gt=0)
+    pypi_concurrency: int = Field(default=8, gt=0)
+
+    http_timeout_s: float = Field(default=15, gt=0)
+    clone_timeout_s: float = Field(default=60, gt=0)
+    analyzer_timeout_s: float = Field(default=90, gt=0)
+
+    log_level: str = "INFO"
+
+    @field_validator("groq_api_key", "github_token", mode="before")
+    @classmethod
+    def _blank_means_unset(cls, value: object) -> object:
+        """Treat `GITHUB_TOKEN=` as absent. An empty bearer token makes GitHub return 401."""
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return the process-wide settings, read once."""
+    return Settings()
