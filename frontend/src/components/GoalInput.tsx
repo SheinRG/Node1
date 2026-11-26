@@ -127,7 +127,7 @@ export function GoalInput({ busy, error, onRun, onHistory }: Props) {
               event.preventDefault();
               run();
             }}
-            className="mt-10 w-full rounded-2xl border border-line bg-surface/95 p-2 shadow-float backdrop-blur transition-[border-color,box-shadow] focus-within:border-accent/50 focus-within:ring-4 focus-within:ring-accent-bright/15"
+            className="relative z-[1] mt-10 w-full rounded-2xl border border-line bg-surface/95 p-2 shadow-float backdrop-blur transition-[border-color,box-shadow] focus-within:border-accent/50 focus-within:ring-4 focus-within:ring-accent-bright/15"
           >
             <motion.div layout="position" layoutId="goal" transition={softSpring}>
               <label htmlFor="goal" className="sr-only">

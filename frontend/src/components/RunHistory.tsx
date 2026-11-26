@@ -69,6 +69,11 @@ export function RunHistory({ open, onClose, onPick }: Props) {
             </header>
             <ul className="flex-1 space-y-1 overflow-y-auto px-3 pt-3 pb-6">
               {error && <li className="px-2 text-sm text-medium">{error}</li>}
+              {!error && runs === null && (
+                <li className="px-2 text-sm text-muted" role="status">
+                  Loading runs
+                </li>
+              )}
               {!error && runs?.length === 0 && (
                 <li className="px-2 text-sm text-muted">No runs yet.</li>
               )}
