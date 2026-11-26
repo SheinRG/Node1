@@ -216,7 +216,7 @@ export function GoalInput({ busy, error, onRun, onHistory }: Props) {
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="mt-6 flex items-center gap-2 rounded-lg border border-medium/25 bg-[#fffbeb] px-3.5 py-2 text-sm text-medium"
+              className="mt-6 flex items-center gap-2 rounded-lg border border-medium/25 bg-medium-soft px-3.5 py-2 text-sm text-medium"
             >
               <CircleAlert className="size-4 shrink-0" aria-hidden />
               {problem}

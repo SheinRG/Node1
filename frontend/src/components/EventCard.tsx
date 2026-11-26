@@ -22,7 +22,7 @@ type Tone = "plain" | "recovery" | "fault" | "replan" | "good" | "bad";
 const TONES: Record<Tone, { card: string; icon: string }> = {
   plain: { card: "border-line bg-surface/90 shadow-card", icon: "text-muted" },
   recovery: { card: "border-medium/30 bg-medium-soft", icon: "text-medium" },
-  fault: { card: "border-medium/60 bg-[#fef3c7]", icon: "text-medium" },
+  fault: { card: "border-medium/60 bg-medium-tint", icon: "text-medium" },
   replan: { card: "border-replan/30 bg-replan-soft", icon: "text-replan" },
   good: { card: "border-accent/30 bg-accent-soft", icon: "text-accent" },
   bad: { card: "border-critical/40 bg-critical-soft", icon: "text-critical" },
