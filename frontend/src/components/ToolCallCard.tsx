@@ -7,10 +7,10 @@ import type { ToolItem } from "../state/runReducer";
 import type { Verification } from "../types/events";
 
 const VERDICTS: Record<Verification["verdict"], { label: string; className: string }> = {
-  continue: { label: "continue", className: "border-accent/25 bg-accent/10 text-accent" },
-  retry_with_changes: { label: "retry", className: "border-medium/30 bg-medium/10 text-medium" },
-  replan: { label: "replan", className: "border-violet-400/30 bg-violet-400/10 text-violet-300" },
-  skip: { label: "skip", className: "border-white/15 bg-white/5 text-zinc-400" },
+  continue: { label: "continue", className: "border-accent/25 bg-accent-soft text-accent" },
+  retry_with_changes: { label: "retry", className: "border-medium/30 bg-medium-soft text-medium" },
+  replan: { label: "replan", className: "border-replan/30 bg-replan-soft text-replan" },
+  skip: { label: "skip", className: "border-line bg-subtle text-ink-2" },
 };
 
 /** One tool call from start to verdict. */
@@ -41,9 +41,9 @@ export const ToolCallCard = memo(function ToolCallCard({ item }: { item: ToolIte
         <Outcome failed={failed} pending={!outcome} />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span className="font-mono text-[0.8125rem] font-medium text-zinc-100">{call.tool}</span>
+            <span className="font-mono text-[0.8125rem] font-medium text-ink">{call.tool}</span>
             {call.attempt > 1 && (
-              <span className="rounded bg-medium/10 px-1.5 py-px font-mono text-[0.6875rem] text-medium">
+              <span className="rounded bg-medium-soft px-1.5 py-px font-mono text-[0.6875rem] text-medium">
                 attempt {call.attempt}
               </span>
             )}
@@ -51,7 +51,7 @@ export const ToolCallCard = memo(function ToolCallCard({ item }: { item: ToolIte
               <span
                 key={key}
                 title={`${key}: ${value}`}
-                className="max-w-56 truncate rounded bg-white/[0.05] px-1.5 py-px font-mono text-[0.6875rem] text-zinc-400"
+                className="max-w-56 truncate rounded bg-subtle px-1.5 py-px font-mono text-[0.6875rem] text-ink-2"
               >
                 {key}={value}
               </span>
@@ -77,7 +77,7 @@ export const ToolCallCard = memo(function ToolCallCard({ item }: { item: ToolIte
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={fade}
-            className="space-y-3 border-t border-white/[0.06] px-4 py-3"
+            className="space-y-3 border-t border-line px-4 py-3"
           >
             <Block title="Arguments" text={JSON.stringify(call.args, null, 2)} />
             <Block title={failed ? "Error" : "Result summary"} text={text ?? ""} />
@@ -90,14 +90,14 @@ export const ToolCallCard = memo(function ToolCallCard({ item }: { item: ToolIte
             layout="position"
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0, transition: spring }}
-            className="flex items-start gap-2.5 border-t border-white/[0.06] px-4 py-2.5"
+            className="flex items-start gap-2.5 border-t border-line px-4 py-2.5"
           >
             <span
               className={`mt-px shrink-0 rounded-full border px-2 py-px font-mono text-[0.6875rem] ${VERDICTS[verdict.verdict].className}`}
             >
               {VERDICTS[verdict.verdict].label}
             </span>
-            <p className="text-[0.8125rem] leading-relaxed text-zinc-400">{verdict.reasoning}</p>
+            <p className="text-[0.8125rem] leading-relaxed text-ink-2">{verdict.reasoning}</p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -118,7 +118,7 @@ function Block({ title, text }: { title: string; text: string }) {
         <Terminal className="size-3" aria-hidden />
         {title}
       </p>
-      <pre className="max-h-72 overflow-auto rounded-lg bg-black/40 p-3 font-mono text-[0.75rem] leading-relaxed whitespace-pre-wrap text-zinc-300">
+      <pre className="max-h-72 overflow-auto rounded-lg bg-subtle p-3 font-mono text-[0.75rem] leading-relaxed whitespace-pre-wrap text-ink-2">
         {text}
       </pre>
     </div>

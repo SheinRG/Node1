@@ -63,10 +63,10 @@ export function FaultSelector({ faults, value, onChange }: Props) {
         aria-activedescendant={open ? `${id}-${active}` : undefined}
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKeyDown}
-        className="flex w-full items-center gap-2.5 rounded-lg border border-white/10 bg-black/30 px-3 py-2.5 text-left text-sm transition-colors hover:border-white/20"
+        className="flex w-full items-center gap-2.5 rounded-lg border border-line bg-subtle px-3 py-2.5 text-left text-sm transition-colors hover:border-line-strong"
       >
-        <Zap className={`size-4 ${value ? "text-medium" : "text-zinc-600"}`} aria-hidden />
-        <span className={value ? "font-mono text-[0.8125rem] text-zinc-100" : "text-zinc-400"}>
+        <Zap className={`size-4 ${value ? "text-medium" : "text-faint"}`} aria-hidden />
+        <span className={value ? "font-mono text-[0.8125rem] text-ink" : "text-ink-2"}>
           {value ?? "None"}
         </span>
         <motion.span animate={{ rotate: open ? 180 : 0 }} transition={spring} className="ml-auto">
@@ -82,7 +82,7 @@ export function FaultSelector({ faults, value, onChange }: Props) {
             initial={{ opacity: 0, y: -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1, transition: spring }}
             exit={{ opacity: 0, y: -4, transition: fade }}
-            className="absolute inset-x-0 top-full z-20 mt-2 max-h-60 origin-top overflow-y-auto rounded-xl border border-white/10 bg-raised p-1.5 shadow-2xl shadow-black/60"
+            className="absolute inset-x-0 top-full z-20 mt-2 max-h-60 origin-top overflow-y-auto rounded-xl border border-line bg-surface p-1.5 shadow-float"
           >
             {options.map((option, index) => (
               <li
@@ -93,7 +93,7 @@ export function FaultSelector({ faults, value, onChange }: Props) {
                 onPointerEnter={() => setActive(index)}
                 onClick={() => choose(index)}
                 className={`flex cursor-pointer gap-3 rounded-lg px-3 py-2 ${
-                  index === active ? "bg-white/[0.06]" : ""
+                  index === active ? "bg-subtle" : ""
                 }`}
               >
                 <Check
@@ -101,7 +101,7 @@ export function FaultSelector({ faults, value, onChange }: Props) {
                   aria-hidden
                 />
                 <span>
-                  <span className="block font-mono text-[0.8125rem] text-zinc-100">
+                  <span className="block font-mono text-[0.8125rem] text-ink">
                     {option.mode ?? "none"}
                   </span>
                   <span className="block text-xs leading-relaxed text-muted">

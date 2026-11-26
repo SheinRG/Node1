@@ -94,7 +94,7 @@ export function TraceFeed({ feed, phase, children }: Props) {
             exit={{ opacity: 0, y: 8, x: "-50%", transition: fade }}
             whileTap={press}
             onClick={() => setFollowing(true)}
-            className="absolute bottom-4 left-1/2 flex items-center gap-1.5 rounded-full border border-white/15 bg-raised px-3.5 py-1.5 text-xs font-medium text-zinc-200 shadow-xl shadow-black/50"
+            className="absolute bottom-4 left-1/2 flex items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-medium text-ink shadow-float"
           >
             <ArrowDown className="size-3.5" aria-hidden />
             Jump to latest

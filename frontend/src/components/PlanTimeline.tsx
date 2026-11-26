@@ -29,7 +29,7 @@ export function PlanTimeline({ steps, reasoning, addedBecause, live }: Props) {
         <motion.p
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          className="text-[0.8125rem] leading-relaxed text-zinc-400"
+          className="text-[0.8125rem] leading-relaxed text-ink-2"
         >
           {reasoning}
         </motion.p>
@@ -74,14 +74,14 @@ const StepRow = memo(function StepRow({ step, index, why, ref }: RowProps) {
       exit={{ opacity: 0, x: -14, transition: fade }}
       transition={softSpring}
       className={`relative overflow-hidden rounded-xl border px-3 py-2.5 transition-colors ${
-        running ? "border-accent/30 bg-accent/[0.05]" : "border-transparent hover:bg-white/[0.03]"
+        running ? "border-accent/30 bg-accent-soft" : "border-transparent hover:bg-subtle"
       }`}
     >
       {running && (
         <motion.span
           layoutId="running-glow"
           transition={softSpring}
-          className="pointer-events-none absolute inset-0 rounded-xl shadow-[inset_0_0_24px_rgb(52_211_153/0.12)]"
+          className="pointer-events-none absolute inset-0 rounded-xl shadow-[inset_0_0_24px_rgb(16_185_129/0.14)]"
         />
       )}
       <motion.button
@@ -95,8 +95,8 @@ const StepRow = memo(function StepRow({ step, index, why, ref }: RowProps) {
         <span className="min-w-0 flex-1">
           <span
             className={`block text-sm leading-snug ${
-              step.status === "pending" ? "text-zinc-400" : "text-zinc-100"
-            } ${step.status === "skipped" ? "line-through decoration-zinc-600" : ""}`}
+              step.status === "pending" ? "text-ink-2" : "text-ink"
+            } ${step.status === "skipped" ? "line-through decoration-faint" : ""}`}
           >
             {step.title}
           </span>
@@ -110,7 +110,7 @@ const StepRow = memo(function StepRow({ step, index, why, ref }: RowProps) {
             {why && (
               <span
                 title={why}
-                className="rounded-full bg-violet-400/10 px-1.5 py-px text-[0.625rem] font-medium text-violet-300"
+                className="rounded-full bg-replan-soft px-1.5 py-px text-[0.625rem] font-medium text-replan"
               >
                 Replanned
               </span>
@@ -126,7 +126,7 @@ const StepRow = memo(function StepRow({ step, index, why, ref }: RowProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={fade}
-            className="mt-3 ml-8 space-y-2.5 text-xs leading-relaxed text-zinc-400"
+            className="mt-3 ml-8 space-y-2.5 text-xs leading-relaxed text-ink-2"
           >
             <Detail term="Why" text={step.rationale} />
             <Detail term="Expected" text={step.expected_outcome} />
@@ -143,7 +143,7 @@ function Detail({ term, text }: { term: string; text: string }) {
   return (
     <div>
       <dt className="text-muted">{term}</dt>
-      <dd className="text-zinc-300">{text}</dd>
+      <dd className="text-ink-2">{text}</dd>
     </div>
   );
 }
@@ -153,9 +153,9 @@ function PlanSkeleton() {
     <div className="space-y-3 pt-1" aria-label="The plan is being written">
       {[80, 65, 72].map((width) => (
         <div key={width} className="flex items-center gap-3 px-3">
-          <span className="size-2 animate-pulse rounded-full bg-white/10" />
+          <span className="size-2 animate-pulse rounded-full bg-sunken" />
           <span
-            className="h-3 animate-pulse rounded bg-white/[0.06]"
+            className="h-3 animate-pulse rounded bg-subtle"
             style={{ width: `${width}%` }}
           />
         </div>

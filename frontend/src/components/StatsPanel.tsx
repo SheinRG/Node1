@@ -20,7 +20,7 @@ export function StatsPanel({ run }: { run: RunState }) {
     <section aria-label="Statistics" className="flex flex-col gap-6">
       <div>
         <h2 className="label">Elapsed</h2>
-        <p className="mt-1 font-mono text-2xl text-white tabular-nums">
+        <p className="mt-1 font-mono text-2xl text-ink tabular-nums">
           <Elapsed run={run} />
         </p>
       </div>
@@ -35,8 +35,8 @@ export function StatsPanel({ run }: { run: RunState }) {
         <dl className="space-y-2">
           {recoveries.map(([label, value]) => (
             <div key={label} className="flex items-baseline justify-between text-[0.8125rem]">
-              <dt className={value ? "text-zinc-300" : "text-zinc-600"}>{label}</dt>
-              <dd className={`font-mono ${value ? "text-medium" : "text-zinc-600"}`}>
+              <dt className={value ? "text-ink-2" : "text-faint"}>{label}</dt>
+              <dd className={`font-mono ${value ? "text-medium" : "text-faint"}`}>
                 <AnimatedCounter value={value} />
               </dd>
             </div>
@@ -53,7 +53,7 @@ export function StatsPanel({ run }: { run: RunState }) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={fade}
-              className="font-mono text-[0.8125rem] text-zinc-300"
+              className="font-mono text-[0.8125rem] text-ink-2"
             >
               {run.model ? shortModel(run.model) : "waiting"}
             </motion.p>
@@ -69,7 +69,7 @@ function Metric({ label, value }: { label: string; value: number }) {
   return (
     <div>
       <dt className="text-xs text-muted">{label}</dt>
-      <dd className="mt-0.5 font-mono text-lg text-zinc-100">
+      <dd className="mt-0.5 font-mono text-lg text-ink">
         <AnimatedCounter value={value} />
       </dd>
     </div>
@@ -96,7 +96,7 @@ function FindingsBar({ findings }: { findings: Partial<Record<Severity, number>>
   return (
     <div>
       <h2 className="label mb-2.5">Findings</h2>
-      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-white/[0.06]">
+      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-subtle">
         {total > 0 &&
           counts
             .filter(([, count]) => count > 0)
@@ -115,7 +115,7 @@ function FindingsBar({ findings }: { findings: Partial<Record<Severity, number>>
         {counts.map(([severity, count]) => (
           <li
             key={severity}
-            className={`flex items-center gap-2 text-xs ${count ? "text-zinc-300" : "text-zinc-600"}`}
+            className={`flex items-center gap-2 text-xs ${count ? "text-ink-2" : "text-faint"}`}
           >
             <span
               className="size-1.5 rounded-full"

@@ -20,12 +20,12 @@ import type { RunEvent } from "../types/events";
 type Tone = "plain" | "recovery" | "fault" | "replan" | "good" | "bad";
 
 const TONES: Record<Tone, { card: string; icon: string }> = {
-  plain: { card: "border-white/[0.07] bg-white/[0.02]", icon: "text-zinc-400" },
-  recovery: { card: "border-medium/30 bg-medium/[0.05]", icon: "text-medium" },
-  fault: { card: "border-medium/60 bg-medium/[0.1]", icon: "text-medium" },
-  replan: { card: "border-violet-400/30 bg-violet-400/[0.06]", icon: "text-violet-300" },
-  good: { card: "border-accent/30 bg-accent/[0.06]", icon: "text-accent" },
-  bad: { card: "border-critical/40 bg-critical/[0.07]", icon: "text-critical" },
+  plain: { card: "border-line bg-surface/90 shadow-card", icon: "text-muted" },
+  recovery: { card: "border-medium/30 bg-medium-soft", icon: "text-medium" },
+  fault: { card: "border-medium/60 bg-[#fef3c7]", icon: "text-medium" },
+  replan: { card: "border-replan/30 bg-replan-soft", icon: "text-replan" },
+  good: { card: "border-accent/30 bg-accent-soft", icon: "text-accent" },
+  bad: { card: "border-critical/40 bg-critical-soft", icon: "text-critical" },
 };
 
 interface Content {
@@ -41,8 +41,8 @@ export const EventCard = memo(function EventCard({ event }: { event: RunEvent })
     return (
       <div className="flex items-center gap-3 pt-4">
         <span className="font-mono text-xs text-accent">{event.step_id}</span>
-        <h3 className="text-sm font-medium text-zinc-200">{event.title}</h3>
-        <span className="h-px flex-1 bg-gradient-to-r from-white/10 to-transparent" />
+        <h3 className="text-sm font-medium text-ink">{event.title}</h3>
+        <span className="h-px flex-1 bg-gradient-to-r from-line-strong to-transparent" />
       </div>
     );
   }
@@ -53,9 +53,9 @@ export const EventCard = memo(function EventCard({ event }: { event: RunEvent })
     <article className={`flex gap-3 rounded-xl border px-4 py-3 ${TONES[tone].card}`}>
       <Icon className={`mt-0.5 size-4 shrink-0 ${TONES[tone].icon}`} aria-hidden />
       <div className="min-w-0">
-        <p className="text-sm font-medium text-zinc-100">{title}</p>
+        <p className="text-sm font-medium text-ink">{title}</p>
         {text && (
-          <p className="mt-0.5 text-[0.8125rem] leading-relaxed break-words text-zinc-400">{text}</p>
+          <p className="mt-0.5 text-[0.8125rem] leading-relaxed break-words text-ink-2">{text}</p>
         )}
       </div>
     </article>

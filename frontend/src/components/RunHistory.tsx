@@ -43,7 +43,7 @@ export function RunHistory({ open, onClose, onPick }: Props) {
             exit={{ opacity: 0 }}
             transition={fade}
             onClick={onClose}
-            className="absolute inset-0 bg-black/60"
+            className="absolute inset-0 bg-ink/25 backdrop-blur-sm"
           />
           <motion.aside
             role="dialog"
@@ -53,21 +53,21 @@ export function RunHistory({ open, onClose, onPick }: Props) {
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={softSpring}
-            className="absolute inset-y-0 right-0 flex w-full max-w-sm flex-col border-l border-white/10 bg-raised"
+            className="absolute inset-y-0 right-0 flex w-full max-w-sm flex-col border-l border-line bg-surface shadow-float"
           >
-            <header className="flex items-center justify-between px-5 py-4">
-              <h2 className="text-sm font-semibold text-white">Run history</h2>
+            <header className="flex items-center justify-between border-b border-line px-5 py-4">
+              <h2 className="text-sm font-semibold text-ink">Run history</h2>
               <button
                 ref={closeButton}
                 type="button"
                 onClick={onClose}
                 aria-label="Close history"
-                className="rounded-md p-1.5 text-muted transition-colors hover:text-white"
+                className="rounded-md p-1.5 text-muted transition-colors hover:text-ink"
               >
                 <X className="size-4" aria-hidden />
               </button>
             </header>
-            <ul className="flex-1 space-y-1 overflow-y-auto px-3 pb-6">
+            <ul className="flex-1 space-y-1 overflow-y-auto px-3 pt-3 pb-6">
               {error && <li className="px-2 text-sm text-medium">{error}</li>}
               {!error && runs?.length === 0 && (
                 <li className="px-2 text-sm text-muted">No runs yet.</li>
@@ -95,10 +95,10 @@ function RunRow({ run, onPick }: { run: RunSummary; onPick: () => void }) {
     <button
       type="button"
       onClick={onPick}
-      className="w-full rounded-xl px-3 py-3 text-left transition-colors hover:bg-white/[0.04]"
+      className="w-full rounded-xl border border-transparent px-3 py-3 text-left transition-colors hover:border-line hover:bg-subtle"
     >
       <span className="flex items-center gap-2">
-        <span className="truncate text-sm font-medium text-zinc-100">
+        <span className="truncate text-sm font-medium text-ink">
           {repoSlug(run.repo) ?? "No repository"}
         </span>
         {run.inject_failure && (
@@ -110,7 +110,7 @@ function RunRow({ run, onPick }: { run: RunSummary; onPick: () => void }) {
       </span>
       <span className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">{run.goal}</span>
       <span className="mt-2 flex items-center gap-3 text-[0.6875rem] text-muted">
-        <span>{run.status.replaceAll("_", " ")}</span>
+        <span className="rounded-full bg-subtle px-2 py-px font-medium text-ink-2">{run.status.replaceAll("_", " ")}</span>
         {run.duration_s !== null && <span className="font-mono">{seconds(run.duration_s)}</span>}
         <span className="ml-auto flex gap-2 font-mono">
           {SEVERITIES.filter((severity) => run.findings_by_severity[severity]).map((severity) => (

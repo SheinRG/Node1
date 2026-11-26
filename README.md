@@ -7,6 +7,8 @@ something breaks, and produces a report in which each finding cites the tool out
 The control loop is written by hand, without an agent framework. All planning, judging and recovery
 decisions are made by the LLM. Code only sets limits and checks claims.
 
+![The landing page](docs/images/landing.png)
+
 ![The trace of a run that recovers from an injected timeout](docs/images/run.png)
 
 ![The report of an audit](docs/images/report.png)
