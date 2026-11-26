@@ -225,6 +225,8 @@ uv run python -m scripts.try_tool dependency_check repo_url=github.com/psf/reque
 
 ## Documentation
 
+- [Project overview and setup guide (PDF)](RepoSentinel-Project-Overview.pdf): the approach, the
+  pipeline, the tools, the evaluation, and step-by-step setup for a fork, in one document
 - [Architecture](docs/architecture.md), with diagrams of the control flow and of one step that fails
 - [Write-up](docs/WRITEUP.md): design decisions, limitations and next steps on one page
 - [Decisions](docs/DECISIONS.md): the choices that are not obvious from the code
