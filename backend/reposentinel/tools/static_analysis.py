@@ -10,6 +10,7 @@ from typing import ClassVar
 from pydantic import BaseModel, Field
 
 from reposentinel.tools.analyzers import (
+    PYTHON_ANALYZERS,
     Analyzer,
     AnalyzerOutput,
     Issue,
@@ -20,6 +21,7 @@ from reposentinel.tools.analyzers import (
 )
 from reposentinel.tools.base import Tool, ToolError, ToolErrorKind, ToolInput, ToolOutput
 from reposentinel.tools.github_client import GitHubClient
+from reposentinel.tools.languages import PYTHON, language_of
 from reposentinel.tools.repo_ref import RelativePath, RepoRef, RepoUrl
 from reposentinel.tools.workspace import Workspace
 
@@ -37,8 +39,12 @@ class StaticAnalysisInput(ToolInput):
     analyzers: list[Analyzer] = Field(
         default_factory=lambda: list(Analyzer),
         min_length=1,
-        description="Which analyzers to run. ruff finds likely bugs, radon finds overly complex "
-        "functions, bandit finds security issues. Defaults to all three.",
+        description="Which analyzers to run. For Python: ruff finds likely bugs, radon finds "
+        "overly complex functions, bandit finds security issues. For about thirty other languages, "
+        "including JavaScript, TypeScript, Go, Rust, Java, C, C++, C#, Ruby and PHP: lizard finds "
+        "overly complex functions. For any file: secrets finds credentials written into the "
+        "source. Defaults to all of them. Analyzers for a language the code does not use are "
+        "skipped.",
     )
     path: RelativePath | None = Field(
         default=None,
@@ -57,6 +63,7 @@ class AnalyzerRun(BaseModel):
 
     analyzer: Analyzer
     ok: bool
+    skipped: str | None = None
     issue_count: int = 0
     error_kind: ToolErrorKind | None = None
     error: str | None = None
@@ -67,7 +74,8 @@ class StaticAnalysisOutput(ToolOutput):
 
     repo: str
     path: str
-    python_file_count: int
+    source_file_count: int
+    languages: dict[str, int] = Field(description="Source files per language")
     runs: list[AnalyzerRun]
     issues: list[Issue]
     test_issues_excluded: int
@@ -75,12 +83,14 @@ class StaticAnalysisOutput(ToolOutput):
 
 
 class StaticAnalysisTool(Tool[StaticAnalysisInput, StaticAnalysisOutput]):
-    """Runs ruff, radon and bandit on a shallow clone. Repository code is never executed."""
+    """Runs the analyzers that fit the code on a shallow clone. Repository code is never run."""
 
     name: ClassVar[str] = "static_analysis"
     description: ClassVar[str] = (
-        "Clone a public Python repository and run static analyzers on its source without "
-        "executing it. Returns issues with analyzer, rule, file, line and severity. Fails with "
+        "Clone a public repository and run static analyzers on its source without executing it. "
+        "Python gets a full analysis of bugs, complexity and security. Other languages get "
+        "complexity, and every file is checked for credentials. Returns the languages found and "
+        "issues with analyzer, rule, file, line and severity. Fails with "
         "'too_large' when the repository is over the size limit, in which case 'path' can narrow "
         "the analysis to one directory. If one analyzer fails, results from the others are still "
         "returned. The clone is reused by later calls for the same repository."
@@ -112,23 +122,23 @@ class StaticAnalysisTool(Tool[StaticAnalysisInput, StaticAnalysisOutput]):
         warnings = await self._check_size(repo, scope)
         root = await self._workspace.checkout(repo, scope)
         target = await self._resolve_scope(root, scope)
-        python_files, python_kb = await asyncio.to_thread(_measure_python, target)
-        if python_kb > self._max_kb:
-            raise self._too_large(f"{scope or repo.slug} contains {python_kb // 1024} MB of Python")
+        languages, source_kb = await asyncio.to_thread(_measure_sources, target)
+        if source_kb > self._max_kb:
+            raise self._too_large(f"{scope or repo.slug} contains {source_kb // 1024} MB of source")
 
-        analyzers = list(dict.fromkeys(args.analyzers))
-        if python_files == 0:
-            runs: list[AnalyzerRun] = []
-            issues: list[Issue] = []
-        else:
-            runs, issues, analyzer_warnings = await self._run_all(analyzers, target, root)
-            warnings += analyzer_warnings
+        requested = list(dict.fromkeys(args.analyzers))
+        skipped = {a: reason for a in requested if (reason := _reason_to_skip(a, languages))}
+        applicable = [analyzer for analyzer in requested if analyzer not in skipped]
+        runs, issues, analyzer_warnings = await self._run_all(applicable, target, root)
+        warnings += analyzer_warnings
+        runs += [AnalyzerRun(analyzer=a, ok=True, skipped=why) for a, why in skipped.items()]
 
         kept = issues if args.include_tests else [i for i in issues if not is_test_path(i.file)]
         return StaticAnalysisOutput(
             repo=repo.slug,
             path=scope or ".",
-            python_file_count=python_files,
+            source_file_count=sum(languages.values()),
+            languages=dict(languages.most_common()),
             runs=runs,
             issues=sorted(kept, key=_issue_order),
             test_issues_excluded=len(issues) - len(kept),
@@ -178,6 +188,8 @@ class StaticAnalysisTool(Tool[StaticAnalysisInput, StaticAnalysisOutput]):
     async def _run_all(
         self, analyzers: list[Analyzer], target: Path, root: Path
     ) -> tuple[list[AnalyzerRun], list[Issue], list[str]]:
+        if not analyzers:
+            return [], [], []
         results = await asyncio.gather(
             *(
                 run_analyzer(
@@ -208,9 +220,12 @@ class StaticAnalysisTool(Tool[StaticAnalysisInput, StaticAnalysisOutput]):
 
     def summarize(self, output: StaticAnalysisOutput) -> str:
         """Counts first, then a varied sample of the most severe issues."""
-        header = f"{output.repo} path {output.path}: {output.python_file_count} Python files"
-        if output.python_file_count == 0:
-            return "\n".join([f"{header}. No analyzers were run.", *output.warnings])
+        languages = ", ".join(f"{name} {count}" for name, count in output.languages.items())
+        header = f"{output.repo} path {output.path}: {output.source_file_count} source files" + (
+            f" ({languages})" if languages else ", none in a language the analyzers read"
+        )
+        if all(run.skipped for run in output.runs):
+            return "\n".join([f"{header}. No analyzer applied.", *output.warnings])
         lines = [header, *(_describe_run(run) for run in output.runs)]
         severities = Counter(issue.severity for issue in output.issues)
         lines.append(
@@ -231,9 +246,18 @@ class StaticAnalysisTool(Tool[StaticAnalysisInput, StaticAnalysisOutput]):
         return "\n".join(lines)
 
 
+def _reason_to_skip(analyzer: Analyzer, languages: Counter[str]) -> str | None:
+    """Say why an analyzer has nothing to read here, or return None if it has."""
+    if analyzer in PYTHON_ANALYZERS and not languages[PYTHON]:
+        return "no Python files"
+    if analyzer is Analyzer.LIZARD and not set(languages) - {PYTHON}:
+        return "no source files in a language other than Python"
+    return None
+
+
 def _raise_if_all_failed(runs: list[AnalyzerRun]) -> None:
     """Partial success is a result. Total failure is an error the agent should react to."""
-    if any(run.ok for run in runs):
+    if not runs or any(run.ok for run in runs):
         return
     kinds = {run.error_kind for run in runs}
     kind = ToolErrorKind.TIMEOUT if kinds == {ToolErrorKind.TIMEOUT} else None
@@ -267,6 +291,8 @@ def _issue_order(issue: Issue) -> tuple[int, str, str, int]:
 
 
 def _describe_run(run: AnalyzerRun) -> str:
+    if run.skipped:
+        return f"{run.analyzer}: skipped, {run.skipped}"
     if run.ok:
         return f"{run.analyzer}: ok, {run.issue_count} issues"
     return f"{run.analyzer}: FAILED ({run.error_kind}) {run.error}"
@@ -280,18 +306,23 @@ def _describe_issue(issue: Issue) -> str:
     )
 
 
-def _measure_python(target: Path) -> tuple[int, int]:
-    """Count Python files and their total size in KB, skipping vendored directories."""
+def _measure_sources(target: Path) -> tuple[Counter[str], int]:
+    """Count source files per language and their total size in KB, skipping vendored code."""
+    languages: Counter[str] = Counter()
     if target.is_file():
-        return (1, target.stat().st_size // 1024) if target.suffix == ".py" else (0, 0)
-    count = size = 0
+        language = language_of(target.name)
+        if language:
+            languages[language] += 1
+        return languages, target.stat().st_size // 1024 if language else 0
+    size = 0
     for directory, names, files in os.walk(target):
         names[:] = [name for name in names if name != ".git"]
         if is_skipped_path(PurePosixPath(Path(directory).relative_to(target).as_posix()).parts):
             names[:] = []
             continue
         for name in files:
-            if name.endswith(".py"):
-                count += 1
+            language = language_of(name)
+            if language:
+                languages[language] += 1
                 size += os.path.getsize(os.path.join(directory, name))
-    return count, size // 1024
+    return languages, size // 1024

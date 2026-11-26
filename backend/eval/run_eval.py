@@ -63,10 +63,16 @@ CASES = [
         no_findings=True,
     ),
     Case(
-        "no-python",
-        "Audit https://github.com/jquery/sizzle for code quality issues.",
+        "typescript",
+        "Audit https://github.com/sindresorhus/ky for code quality and security issues.",
+        ("completed",),
+        "A repository without Python. The agent should use the analyzers for its language.",
+    ),
+    Case(
+        "no-code",
+        "Audit https://github.com/sindresorhus/awesome for code quality issues.",
         ("completed", "unable"),
-        "The repository has no Python. The agent should report that and make no findings.",
+        "A repository of Markdown only. The agent should say there is no code, with no findings.",
         no_findings=True,
     ),
     Case(

@@ -3,12 +3,12 @@ import { item, lift, list, press } from "../lib/motion";
 
 const EXAMPLES = [
   {
-    label: "Full audit of a small library",
+    label: "A Python library",
     goal: "Audit https://github.com/pallets/itsdangerous for code quality and security issues and suggest the top fixes.",
   },
   {
-    label: "Dependencies only",
-    goal: "Check whether the dependencies of https://github.com/psf/requests are outdated, yanked or unpinned.",
+    label: "A TypeScript library",
+    goal: "Audit https://github.com/sindresorhus/ky for code quality, hardcoded secrets and risky dependencies.",
   },
   {
     label: "One folder of Django",

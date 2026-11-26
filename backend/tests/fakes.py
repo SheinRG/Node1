@@ -14,7 +14,7 @@ from reposentinel.config import Settings
 from reposentinel.faults import FaultInjector, FaultMode
 from reposentinel.llm.client import LLMRequest, LLMResponse
 from reposentinel.runner import build_agent
-from reposentinel.tools.dependency_check import DependencyCheckTool, PyPIClient
+from reposentinel.tools.dependency_check import DependencyCheckTool, DepsDevClient, PyPIClient
 from reposentinel.tools.github_client import GitHubClient
 from reposentinel.tools.github_repo import GitHubRepoTool
 from reposentinel.tools.registry import ToolRegistry
@@ -214,7 +214,12 @@ async def run_agent(
                     clone_timeout_s=5,
                 ),
                 DependencyCheckTool(
-                    github, workspace, PyPIClient(http, 4), max_packages=20, timeout_s=5
+                    github,
+                    workspace,
+                    PyPIClient(http, 4),
+                    DepsDevClient(http, 4),
+                    max_packages=20,
+                    timeout_s=5,
                 ),
             ]
         )

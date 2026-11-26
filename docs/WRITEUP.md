@@ -2,7 +2,7 @@
 
 ## Design decisions
 
-RepoSentinel audits Python repositories on GitHub. I wrote the control loop by hand so that every
+RepoSentinel audits code repositories on GitHub. I wrote the control loop by hand so that every
 transition is visible in one file. The model makes a few narrow decisions (understand the goal, plan,
 judge a result, review the evidence, write the report), and each one returns JSON that is validated
 and, if necessary, repaired. Tools know nothing about the model. They take validated input, return
@@ -32,17 +32,21 @@ runs out or the model is unreachable, the run still ends with a report that says
 
 ## Limitations
 
-- Python and public repositories only. Analyzers do not follow data across files.
+- Public repositories only. Python gets the deepest analysis. Other languages get complexity,
+  secrets and dependency checks, but no bug or security rules. Analyzers do not follow data across
+  files.
 - "Confirmed" means the model read the source and judged it so. It can still be wrong. In particular,
   it tends to overstate what weak hashes such as SHA-1 allow an attacker to do.
 - Quality depends on the model. The smallest fallback is noticeably more literal as a verifier.
 - The free tier's quotas limit how much evidence fits in a prompt.
-- Dependency checks do not look up known vulnerabilities. `setup.py` is reported but not parsed.
+- Known vulnerabilities are only checked for exact versions, because the version a range resolves
+  to is not in the manifest. Maven, Gradle, RubyGems and Composer files are reported but not parsed.
 - The evaluation is one run per case. It measures behaviour, not whether findings are correct.
 
 ## What I would do with more time
 
-- Look up known vulnerabilities, which PyPI already returns for a given version.
+- Read lock files, so that known vulnerabilities can be checked for ranges too.
+- Add bug and security rules for other languages, for example with Semgrep.
 - Build a labelled set of repositories with known issues, and measure precision and recall.
 - Run independent steps in parallel, and use a small model for easy verdicts.
 - Compare findings between two commits, so that an audit can run on a pull request.

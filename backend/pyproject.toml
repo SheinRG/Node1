@@ -1,12 +1,14 @@
 [project]
 name = "reposentinel"
 version = "0.1.0"
-description = "An autonomous agent that audits Python repositories on GitHub and cites evidence for every finding."
+description = "An autonomous agent that audits code repositories on GitHub and cites evidence for every finding."
 requires-python = ">=3.11"
 dependencies = [
     "bandit>=1.8",
+    "detect-secrets>=1.5",
     "fastapi>=0.115",
     "httpx>=0.28",
+    "lizard>=1.17",
     "openai>=1.60",
     "packaging>=24.2",
     "pydantic>=2.10",

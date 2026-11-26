@@ -12,14 +12,19 @@ Everything an audit uses is fetched while it runs. Nothing is bundled or cached 
 | Repository metadata, file listing | GitHub REST API |
 | Single files | raw.githubusercontent.com |
 | Source for analysis | A shallow git clone, deleted when the run ends |
-| Package versions | PyPI JSON API |
+| Package versions | PyPI JSON API for Python, deps.dev for npm, Go and Cargo |
+| Known vulnerabilities | deps.dev, which links versions to GitHub and OSV advisories |
 | Plans, verdicts and reports | Groq |
 
 ## Assumptions
 
 - **Repositories are public and on GitHub.** A private repository is reported as missing or private.
-- **Python only.** This is a deliberate limit that allows specific tools. For any other repository the
-  agent says that there is no Python to audit.
+- **Python is covered best.** Python gets bug, complexity and security analysis. About thirty other
+  languages get complexity and secret checks, and npm, Go and Cargo dependencies are checked. A
+  language is recognised by file extension. Vendored and generated code, such as `node_modules` or
+  minified files, is not counted as source.
+- **Exact versions are the only ones checked for known vulnerabilities.** For a range, the version
+  that would be installed depends on a lock file that is not read.
 - **The default branch is what matters.** No other branch or commit is analyzed.
 - **Test code is left out by default,** because asserts and similar patterns are normal there. The
   agent can include it, and the report of the tool always says how many issues were left out.

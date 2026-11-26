@@ -35,7 +35,7 @@ repair is better than a call that silently does something else.
 **Partial success is a result, total failure is an error.** If bandit times out but ruff and radon
 finish, the agent gets their issues plus a record of what failed. The same goes for PyPI lookups.
 
-**Some surprising results are not errors.** Zero Python files and zero manifests are valid outputs.
+**Some surprising results are not errors.** Zero source files and zero manifests are valid outputs.
 Deciding whether they are a problem is the verifier's job, which keeps that judgement with the LLM.
 
 **The summary takes turns between analyzers.** The LLM only sees a short sample of issues. Sorting by
@@ -143,6 +143,35 @@ how a reader thinks about them.
 
 **Markdown from the model never renders images or HTML.** It can quote a repository nobody has vetted,
 and an image would be fetched from a server of the repository's choice.
+
+## After phase 6: other languages
+
+**Other languages are covered by adding analyzers, not by changing the agent.** lizard measures
+complexity in about thirty languages and detect-secrets scans any file. Both are pure Python, so
+they install with pip and work on Windows. Semgrep would add bug rules for other languages, but it
+is much heavier and its Windows support is recent.
+
+**Analyzers are chosen by the code, not by a rule.** The static analysis tool counts languages and
+skips analyzers that have nothing to read, saying so in its result. Which analyzers to ask for, and
+what to make of the result, is still up to the planner.
+
+**One service for every registry.** deps.dev covers npm, Go, Cargo and PyPI with one API, and links
+each version to its security advisories. PyPI is still asked directly, because only PyPI reports
+yanked releases.
+
+**Ranges from other ecosystems become PEP 440 specifiers.** npm, Cargo and Poetry carets and tildes
+mean the same thing, so one translation serves all three. A range that cannot be translated, such as
+`1 || 2`, is kept as written and not compared.
+
+**detect-secrets runs inside the clone.** It silently ignores files outside its working directory.
+It reads no configuration from there, and `python -P` keeps it from importing anything. The hostile
+repository test plants a `detect_secrets.py` to prove it.
+
+**lizard is told to ignore `.gitignore`.** Newer versions honour it, so a repository could hide all
+of its code from the analysis. The hostile repository test caught this the first time it ran.
+
+**Local packages are not flagged.** Members of a Cargo or npm workspace look like dependencies from
+an unknown source, but they are the project's own code.
 
 ## Phase 6: evaluation
 

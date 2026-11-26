@@ -28,7 +28,7 @@ def build_parser() -> argparse.ArgumentParser:
     faults = "\n".join(f"  {mode.value:20} {text}" for mode, text in DESCRIPTIONS.items())
     parser = argparse.ArgumentParser(
         prog="reposentinel",
-        description="Audit a public Python repository on GitHub.",
+        description="Audit a public code repository on GitHub.",
         epilog=f"failure modes:\n{faults}",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )

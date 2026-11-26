@@ -7,7 +7,12 @@ from pydantic import ValidationError
 
 from reposentinel.tools.base import ToolError, ToolErrorKind
 from reposentinel.tools.github_client import GitHubClient, RepoTree, TreeEntry
-from reposentinel.tools.github_repo import GitHubRepoInput, GitHubRepoTool, digest_tree
+from reposentinel.tools.github_repo import (
+    GitHubRepoInput,
+    GitHubRepoTool,
+    _summarize_tree,
+    digest_tree,
+)
 
 REPO = "https://github.com/acme/widget"
 META_URL = "https://api.github.com/repos/acme/widget"
@@ -134,7 +139,7 @@ async def test_list_tree_counts_files(tool):
     ]
     respx.get(TREE_URL).respond(json={"tree": tree, "truncated": False})
     result = await tool.invoke(call("list_tree"))
-    assert (result.full.tree.file_count, result.full.tree.python_file_count) == (2, 1)
+    assert (result.full.tree.file_count, result.full.tree.source_file_count) == (2, 1)
 
 
 def test_digest_reports_planning_facts():
@@ -148,16 +153,43 @@ def test_digest_reports_planning_facts():
         "docs/notes.txt",
     ]
     info = digest_tree(RepoTree([TreeEntry(path=p, size=1) for p in paths], truncated=False))
-    assert {d.path: d.python_files for d in info.top_level_python} == {"pkg": 2, "tests": 1, ".": 1}
+    assert {d.path: d.source_files for d in info.top_level_source} == {"pkg": 2, "tests": 1, ".": 1}
     assert info.has_tests and info.has_ci
     assert "requirements-dev.txt" in info.notable_files
     assert "docs/notes.txt" not in info.notable_files
 
 
-def test_digest_of_a_repository_without_python():
-    info = digest_tree(RepoTree([TreeEntry(path="index.js", size=9)], truncated=False))
-    assert info.python_file_count == 0
-    assert info.top_level_python == []
+def test_digest_counts_every_language_and_leaves_out_vendored_and_generated_code():
+    entries = [
+        ("src/app.ts", 4096),
+        ("src/app.test.ts", 1024),
+        ("src/legacy.js", 2048),
+        ("dist/bundle.min.js", 9999),
+        ("node_modules/lib/index.js", 9999),
+        ("cmd/main.go", 1024),
+        ("package.json", 10),
+        ("go.mod", 10),
+        ("Dockerfile", 10),
+        ("README.md", 10),
+    ]
+    tree = RepoTree([TreeEntry(path=path, size=size) for path, size in entries], truncated=False)
+    info = digest_tree(tree)
+    assert [(s.language, s.files, s.kb) for s in info.languages] == [
+        ("TypeScript", 2, 5),
+        ("JavaScript", 1, 2),
+        ("Go", 1, 1),
+    ]
+    assert info.source_file_count == 4
+    assert info.has_tests
+    assert {"package.json", "go.mod", "Dockerfile"} <= set(info.notable_files)
+
+
+def test_digest_of_a_repository_without_code():
+    tree = RepoTree([TreeEntry(path="README.md", size=9)], truncated=False)
+    info = digest_tree(tree)
+    assert info.source_file_count == 0
+    assert info.languages == []
+    assert "no source code in a known language" in _summarize_tree("a/b", info)
 
 
 @respx.mock

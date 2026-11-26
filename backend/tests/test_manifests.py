@@ -1,6 +1,7 @@
 import pytest
 
 from reposentinel.tools.manifests import (
+    Ecosystem,
     is_dependency_manifest,
     parse_manifest,
     pinned_version,
@@ -17,6 +18,11 @@ from reposentinel.tools.manifests import (
         ("docs/requirements.txt", True),
         ("requirements/base.txt", True),
         ("backend/pyproject.toml", True),
+        ("web/package.json", True),
+        ("go.mod", True),
+        ("crates/core/Cargo.toml", True),
+        ("pom.xml", False),
+        ("package-lock.json", False),
         ("notes.txt", False),
         ("setup.py", False),
         ("requirements.md", False),
@@ -126,3 +132,92 @@ def test_poetry_constraints(constraint, expected):
 )
 def test_pinned_version(specifier, expected):
     assert pinned_version(specifier) == expected
+
+
+def test_npm_manifest():
+    text = """{
+      "dependencies": {"express": "^4.17.1", "lodash": "4.17.20", "b": "1.x", "c": "*",
+                       "d": "github:user/repo", "e": "user/repo", "f": "file:../x",
+                       "g": "1 || 2", "h": "workspace:*", "@types/node": "~20.1.0"},
+      "devDependencies": {"vite": "=5.0.0"},
+      "peerDependencies": {"react": ">=18 <20"}
+    }"""
+    deps = {d.name: d for d in parse_manifest("web/package.json", text).dependencies}
+    assert {d.ecosystem for d in deps.values()} == {Ecosystem.NPM}
+    assert (deps["express"].constraint, deps["express"].pinned) == ("<5,>=4.17.1", None)
+    assert (deps["lodash"].constraint, deps["lodash"].pinned) == ("==4.17.20", "4.17.20")
+    assert deps["b"].constraint == "==1.*"
+    assert deps["c"].constraint == ""
+    assert deps["@types/node"].constraint == "<20.2,>=20.1.0"
+    assert deps["vite"].pinned == "5.0.0"
+    assert deps["vite"].group == "dev"
+    assert deps["react"].constraint == "<20,>=18"
+    assert {name: deps[name].external_source for name in "defh"} == {
+        "d": "git",
+        "e": "git",
+        "f": "path",
+        "h": "workspace",
+    }
+    assert deps["g"].constraint is None, "an OR range is kept but not compared"
+
+
+def test_cargo_manifest():
+    text = """
+[dependencies]
+serde = "1.0"
+zero = "0.3.9"
+exact = "=0.4.2"
+renamed = { package = "real-name", version = "~2.1" }
+local = { path = "../x" }
+shared = { workspace = true }
+[dev-dependencies]
+criterion = "0.5"
+[target.'cfg(windows)'.dependencies]
+winapi = "0.3"
+[workspace.dependencies]
+anyhow = "1"
+"""
+    deps = {d.name: d for d in parse_manifest("Cargo.toml", text).dependencies}
+    assert {d.ecosystem for d in deps.values()} == {Ecosystem.CARGO}
+    assert deps["serde"].constraint == "<2,>=1.0", "a bare version is a caret range"
+    assert deps["zero"].constraint == "<0.4,>=0.3.9", "caret keeps the leftmost non-zero number"
+    assert (deps["exact"].constraint, deps["exact"].pinned) == ("==0.4.2", "0.4.2")
+    assert deps["real-name"].constraint == "<2.2,>=2.1"
+    assert deps["local"].external_source == "path"
+    assert "shared" not in deps, "declared once, in the workspace manifest"
+    assert (deps["criterion"].group, deps["winapi"].group, deps["anyhow"].group) == (
+        "dev",
+        "target",
+        "workspace",
+    )
+
+
+def test_go_module():
+    text = """module example.com/x
+
+go 1.21
+
+require github.com/spf13/cobra v1.8.0
+
+require (
+\tgolang.org/x/text v0.14.0 // indirect
+\tgithub.com/a/b v0.0.0-20210101000000-abcdef123456
+)
+
+replace github.com/a/b => ../b
+"""
+    deps = parse_manifest("go.mod", text).dependencies
+    assert [(d.name, d.pinned, d.group) for d in deps] == [
+        ("github.com/spf13/cobra", "v1.8.0", "main"),
+        ("golang.org/x/text", "v0.14.0", "indirect"),
+        ("github.com/a/b", "v0.0.0-20210101000000-abcdef123456", "main"),
+    ]
+    assert {d.ecosystem for d in deps} == {Ecosystem.GO}
+
+
+@pytest.mark.parametrize(
+    ("path", "text"),
+    [("package.json", "{not json"), ("package.json", "[1, 2]"), ("Cargo.toml", "[[broken")],
+)
+def test_malformed_manifests_do_not_raise(path, text):
+    assert parse_manifest(path, text).dependencies == []

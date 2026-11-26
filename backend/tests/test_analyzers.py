@@ -10,8 +10,10 @@ from reposentinel.tools.analyzers import (
     IssueSeverity,
     is_test_path,
     parse_bandit,
+    parse_lizard,
     parse_radon,
     parse_ruff,
+    parse_secrets,
     run_analyzer,
 )
 from reposentinel.tools.base import ToolError, ToolErrorKind
@@ -24,13 +26,13 @@ def rooted(load_fixture, tmp_path):
 
     def load(name):
         raw = json.dumps(load_fixture(name))
-        return json.loads(raw.replace("__ROOT__", tmp_path.as_posix()))
+        return raw.replace("__ROOT__", tmp_path.as_posix()).encode()
 
     return load
 
 
 def test_ruff_output_is_normalised(rooted, tmp_path):
-    issues = parse_ruff(rooted("ruff.json"), tmp_path).issues
+    issues = parse_ruff(rooted("ruff.json"), tmp_path, tmp_path).issues
     assert [(i.rule_id, i.file, i.line, i.severity) for i in issues] == [
         ("B006", "pkg/core.py", 12, IssueSeverity.MEDIUM),
         ("invalid-syntax", "pkg/broken.py", 3, IssueSeverity.HIGH),
@@ -40,7 +42,7 @@ def test_ruff_output_is_normalised(rooted, tmp_path):
 
 
 def test_radon_output_is_normalised(rooted, tmp_path):
-    output = parse_radon(rooted("radon.json"), tmp_path)
+    output = parse_radon(rooted("radon.json"), tmp_path, tmp_path)
     assert [(i.rule_id, i.line, i.severity) for i in output.issues] == [
         ("CC-F", 80, IssueSeverity.HIGH),
         ("CC-D", 210, IssueSeverity.MEDIUM),
@@ -52,7 +54,7 @@ def test_radon_output_is_normalised(rooted, tmp_path):
 
 
 def test_bandit_output_is_normalised(rooted, tmp_path):
-    output = parse_bandit(rooted("bandit.json"), tmp_path)
+    output = parse_bandit(rooted("bandit.json"), tmp_path, tmp_path)
     assert [(i.rule_id, i.severity, i.confidence) for i in output.issues] == [
         ("B602", IssueSeverity.HIGH, "high"),
         ("B999", IssueSeverity.LOW, "undefined"),
@@ -62,9 +64,44 @@ def test_bandit_output_is_normalised(rooted, tmp_path):
     ]
 
 
-@pytest.mark.parametrize("parse", [parse_ruff, parse_radon, parse_bandit])
+def test_lizard_output_keeps_complex_functions_only(tmp_path):
+    path = (tmp_path / "src" / "app.js").as_posix()
+    rows = [
+        f'17,15,162,1,17,"busy@1-17@{path}","{path}","busy","busy ( x )",1,17',
+        f'1,1,8,1,1,"small@18-18@{path}","{path}","small","small ( a )",18,18',
+        f'90,45,900,2,95,"huge@20-115@{path}","{path}","huge","huge ( a, b )",20,115',
+    ]
+    issues = parse_lizard("\n".join(rows).encode(), tmp_path, tmp_path).issues
+    assert [(i.rule_id, i.file, i.line, i.severity) for i in issues] == [
+        ("CC-C", "src/app.js", 1, IssueSeverity.LOW),
+        ("CC-F", "src/app.js", 20, IssueSeverity.HIGH),
+    ]
+    assert issues[1].message == "function huge has cyclomatic complexity 45"
+
+
+def test_secrets_output_is_normalised_and_never_shows_the_secret(tmp_path):
+    target = tmp_path / "sub"
+    report = {
+        "results": {
+            "config\\settings.py": [
+                {"type": "Private Key", "line_number": 3, "hashed_secret": "abc"},
+                {"type": "Secret Keyword", "line_number": 9, "hashed_secret": "def"},
+            ]
+        }
+    }
+    issues = parse_secrets(json.dumps(report).encode(), target, tmp_path).issues
+    assert [(i.rule_id, i.file, i.line, i.severity) for i in issues] == [
+        ("private-key", "sub/config/settings.py", 3, IssueSeverity.HIGH),
+        ("secret-keyword", "sub/config/settings.py", 9, IssueSeverity.MEDIUM),
+    ]
+    assert all("abc" not in i.message and "def" not in i.message for i in issues)
+
+
+@pytest.mark.parametrize(
+    "parse", [parse_ruff, parse_radon, parse_bandit, parse_lizard, parse_secrets]
+)
 def test_empty_output_means_no_issues(parse, tmp_path):
-    assert parse(None, tmp_path).issues == []
+    assert parse(b"", tmp_path, tmp_path).issues == []
 
 
 @pytest.mark.parametrize(
@@ -77,6 +114,12 @@ def test_empty_output_means_no_issues(parse, tmp_path):
         ("conftest.py", True),
         ("pkg/contest.py", False),
         ("pkg/latest.py", False),
+        ("src/app.test.ts", True),
+        ("src/app.spec.js", True),
+        ("src/__tests__/app.js", True),
+        ("cmd/main_test.go", True),
+        ("src/main/java/AppTest.java", True),
+        ("src/attestation.go", False),
     ],
 )
 def test_test_path_detection(path, expected):
@@ -115,7 +158,8 @@ async def test_hostile_repository_cannot_run_code_or_steer_the_analyzers(tmp_pat
     marker = tmp_path / "owned"
 
     payload = f"open({str(marker)!r}, 'w').close()\n"
-    for name in ("json.py", "ast.py", "ruff.py", "radon.py", "bandit.py", "sitecustomize.py"):
+    shadowed = ("json.py", "ast.py", "csv.py", "ruff.py", "radon.py", "bandit.py", "lizard.py")
+    for name in (*shadowed, "detect_secrets.py", "sitecustomize.py"):
         (root / name).write_text(payload, encoding="utf-8")
     (root / ".bandit").write_text(
         "[bandit]\noutput = report.json\nskips = B602\nexclude = /\n", encoding="utf-8"
@@ -132,6 +176,15 @@ async def test_hostile_repository_cannot_run_code_or_steer_the_analyzers(tmp_pat
         f"def busy(x):\n{branches}\n",
         encoding="utf-8",
     )
+    js_branches = "\n".join(f"  if (x === {n}) {{ return {n}; }}" for n in range(15))
+    (root / "app.js").write_text(f"function busy(x) {{\n{js_branches}\n}}\n", encoding="utf-8")
+    (root / "whitelizard.txt").write_text("busy\n", encoding="utf-8")
+    (root / "deploy.ts").write_text(
+        "const key = `-----BEGIN RSA PRIVATE KEY-----\n"
+        "MIIBOgIBAAJBAKj34GkxFhD90vcNLYLInFEX6Ppy1tPf9Cnzj4p4WGeKLs1Pt8Qu\n"
+        "-----END RSA PRIVATE KEY-----`;\n",
+        encoding="utf-8",
+    )
 
     found = {}
     for analyzer in Analyzer:
@@ -142,3 +195,5 @@ async def test_hostile_repository_cannot_run_code_or_steer_the_analyzers(tmp_pat
     assert ("B006", "app.py") in found[Analyzer.RUFF]
     assert ("CC-C", "app.py") in found[Analyzer.RADON]
     assert ("B602", "app.py") in found[Analyzer.BANDIT]
+    assert ("CC-C", "app.js") in found[Analyzer.LIZARD]
+    assert ("private-key", "deploy.ts") in found[Analyzer.SECRETS]

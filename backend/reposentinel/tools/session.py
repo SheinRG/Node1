@@ -7,7 +7,7 @@ import httpx
 
 from reposentinel import __version__
 from reposentinel.config import Settings
-from reposentinel.tools.dependency_check import DependencyCheckTool, PyPIClient
+from reposentinel.tools.dependency_check import DependencyCheckTool, DepsDevClient, PyPIClient
 from reposentinel.tools.github_client import GitHubClient
 from reposentinel.tools.github_repo import GitHubRepoTool
 from reposentinel.tools.registry import ToolRegistry
@@ -56,6 +56,7 @@ async def tool_session(
                     github,
                     workspace,
                     PyPIClient(http, settings.pypi_concurrency),
+                    DepsDevClient(http, settings.pypi_concurrency),
                     max_packages=settings.max_packages,
                     timeout_s=settings.http_timeout_s * _DEPENDENCY_TIMEOUT_FACTOR,
                 ),

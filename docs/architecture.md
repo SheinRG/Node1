@@ -49,8 +49,8 @@ flowchart TB
     LOOP --> BUS["Event bus<br/>streams to the CLI and the API"]
     SL --> GQ[("Groq")]
     T1 --> GH[("GitHub")]
-    T2 --> CL[("Shallow clone<br/>ruff, radon, bandit")]
-    T3 --> PY[("PyPI")]
+    T2 --> CL[("Shallow clone<br/>ruff, radon, bandit,<br/>lizard, detect-secrets")]
+    T3 --> PY[("PyPI and deps.dev")]
     ST --> RP[("report.json<br/>report.md")]
     BUS --> TR[("trace.jsonl")]
 

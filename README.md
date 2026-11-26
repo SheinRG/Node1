@@ -1,6 +1,7 @@
 # RepoSentinel
 
-RepoSentinel is an autonomous agent that audits public Python repositories on GitHub. You give it a
+RepoSentinel is an autonomous agent that audits public code repositories on GitHub, in Python,
+JavaScript, TypeScript, Go, Rust, Java, C, C++, C# and about twenty other languages. You give it a
 goal in plain language. It writes a plan, runs real tools, checks every result, recovers when
 something breaks, and produces a report in which each finding cites the tool output it came from.
 
@@ -32,8 +33,9 @@ The plan, every tool call and every decision are printed as they happen. The rep
 
 - **Plans before acting.** The plan is shown as a table with the tool, the arguments, the reason and
   the expected outcome of each step.
-- **Uses three tools.** `github_repo` (GitHub over HTTP), `static_analysis` (ruff, radon and bandit on
-  a shallow clone) and `dependency_check` (manifests compared with PyPI).
+- **Uses three tools.** `github_repo` (GitHub over HTTP), `static_analysis` (analyzers run on a
+  shallow clone) and `dependency_check` (manifests compared with their registries and with known
+  security advisories).
 - **Corrects itself.** After each step a verifier decides whether the result is sound, and whether to
   continue, retry with other arguments, replan or skip. When all steps have run, a review decides
   whether the evidence is enough. It often adds steps that read the code behind a warning.
@@ -47,6 +49,21 @@ The plan, every tool call and every decision are printed as they happen. The rep
   Markdown.
 - **Treats the repository as hostile.** Nothing in it is executed, its configuration files are
   ignored, and its text is marked as untrusted in every prompt.
+
+## Languages
+
+| What | Python | JavaScript, TypeScript, Go, Rust, Java, C, C++, C#, Ruby, PHP, Swift, Kotlin and more |
+| --- | --- | --- |
+| Likely bugs | ruff | not covered |
+| Overly complex functions | radon | lizard |
+| Security issues in code | bandit | not covered |
+| Credentials written into the source | detect-secrets | detect-secrets |
+| Dependencies: outdated, yanked, deprecated, unpinned | PyPI (`requirements*.txt`, `pyproject.toml`) | npm (`package.json`), Go (`go.mod`), Cargo (`Cargo.toml`) |
+| Known vulnerabilities of pinned versions | deps.dev | deps.dev |
+
+The agent sees which languages a repository uses and plans accordingly. Analyzers for a language
+the code does not use are skipped. Java, Ruby and PHP dependency files are reported as present but
+not checked.
 
 ## Installation
 
@@ -188,7 +205,7 @@ uv run ruff check .
 The tests use a scripted LLM and a fake network, so they need no key and make no requests. To run them
 without uv, install `requirements-dev.txt` first. Frontend tests run with `npm test`.
 
-The evaluation runs the real agent on six goals and measures what happened. It needs an API key and
+The evaluation runs the real agent on seven goals and measures what happened. It needs an API key and
 about ten minutes, most of which is pauses to stay within the free tier:
 
 ```
@@ -212,7 +229,7 @@ uv run python -m scripts.try_tool dependency_check repo_url=github.com/psf/reque
 - [Write-up](docs/WRITEUP.md): design decisions, limitations and next steps on one page
 - [Decisions](docs/DECISIONS.md): the choices that are not obvious from the code
 - [Assumptions](docs/ASSUMPTIONS.md): what is assumed, synthetic or injected, and why
-- [Samples](samples/README.md): unedited transcripts of four real runs
+- [Samples](samples/README.md): unedited transcripts of five real runs
 
 ## Project structure
 

@@ -169,16 +169,39 @@ async def test_a_wrong_path_lists_the_real_directories(tool, script):
 
 
 @respx.mock
-async def test_a_repository_without_python_is_a_clear_result(tool, repo_dir, script):
+async def test_a_repository_without_code_only_gets_a_secrets_scan(tool, repo_dir, script):
     metadata()
     (repo_dir / "pkg" / "a.py").unlink()
     (repo_dir / "venv").mkdir()
     (repo_dir / "venv" / "vendored.py").write_text("", encoding="utf-8")
     calls = script({})
     result = await tool.invoke(StaticAnalysisInput(repo_url=REPO))
-    assert result.full.python_file_count == 0
-    assert calls == []
-    assert "0 Python files" in result.summary
+    assert result.full.source_file_count == 0
+    assert calls == [Analyzer.SECRETS]
+    assert "0 source files, none in a language the analyzers read" in result.summary
+    assert "ruff: skipped, no Python files" in result.summary
+
+
+@respx.mock
+async def test_analyzers_follow_the_languages_of_the_code(tool, repo_dir, script):
+    metadata()
+    (repo_dir / "pkg" / "a.py").unlink()
+    (repo_dir / "web").mkdir()
+    (repo_dir / "web" / "app.ts").write_text("", encoding="utf-8")
+    (repo_dir / "web" / "server.go").write_text("", encoding="utf-8")
+    calls = script({Analyzer.LIZARD: AnalyzerOutput(issues=[issue(Analyzer.LIZARD, "CC-D")])})
+    result = await tool.invoke(StaticAnalysisInput(repo_url=REPO))
+    assert set(calls) == {Analyzer.LIZARD, Analyzer.SECRETS}
+    assert result.full.languages == {"TypeScript": 1, "Go": 1}
+    assert "2 source files (TypeScript 1, Go 1)" in result.summary
+    assert "lizard:CC-D" in result.summary
+
+
+async def test_a_skipped_analyzer_is_not_a_failure(tool, script):
+    script({})
+    result = await tool.invoke(StaticAnalysisInput(repo_url=REPO, path="pkg", analyzers=["lizard"]))
+    assert result.full.runs[0].skipped == "no source files in a language other than Python"
+    assert "No analyzer applied" in result.summary
 
 
 def test_the_sample_caps_each_rule():

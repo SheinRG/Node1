@@ -1,5 +1,6 @@
 """Tool: look at a repository through GitHub without cloning it."""
 
+from collections import Counter
 from difflib import get_close_matches
 from enum import StrEnum
 from pathlib import PurePosixPath
@@ -7,14 +8,28 @@ from typing import ClassVar, Self
 
 from pydantic import BaseModel, Field, model_validator
 
-from reposentinel.tools.analyzers import is_test_path
+from reposentinel.tools.analyzers import is_skipped_path, is_test_path
 from reposentinel.tools.base import Tool, ToolError, ToolErrorKind, ToolInput, ToolOutput
 from reposentinel.tools.github_client import GitHubClient, RateLimit, RepoMetadata, RepoTree
+from reposentinel.tools.languages import language_of
 from reposentinel.tools.manifests import is_dependency_manifest
 from reposentinel.tools.repo_ref import RelativePath, RepoRef, RepoUrl
 
 _PACKAGING_FILES = {"setup.py", "setup.cfg", "pipfile", "poetry.lock", "uv.lock"}
 _CONFIG_FILES = {".pre-commit-config.yaml", "ruff.toml", "mypy.ini", ".flake8", ".bandit"}
+_BUILD_FILES = {
+    "package.json",
+    "go.mod",
+    "cargo.toml",
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "gemfile",
+    "composer.json",
+    "dockerfile",
+    "makefile",
+    "cmakelists.txt",
+}
 _CI_FILES = {".travis.yml", "tox.ini", "noxfile.py", ".gitlab-ci.yml", "azure-pipelines.yml"}
 _CI_DIRECTORIES = (".github/workflows/", ".circleci/")
 _MAX_DOWNLOAD_BYTES = 2 * 1024 * 1024
@@ -61,24 +76,32 @@ class GitHubRepoInput(ToolInput):
 
 
 class DirectoryStat(BaseModel):
-    """Python file count of one top-level directory, so the agent can choose a scope."""
+    """Source files in one top-level directory, so the agent can choose a scope."""
 
     path: str
-    python_files: int
+    source_files: int
+
+
+class LanguageStat(BaseModel):
+    """How much of the source is in one language."""
+
+    language: str
+    files: int
+    kb: int
 
 
 class TreeInfo(BaseModel):
-    """Digest of a repository listing."""
+    """Digest of a repository listing. Vendored and generated code is not counted as source."""
 
     file_count: int
-    python_file_count: int
-    python_bytes: int
-    top_level_python: list[DirectoryStat]
+    source_file_count: int
+    languages: list[LanguageStat]
+    top_level_source: list[DirectoryStat]
     notable_files: list[str]
     has_tests: bool
     has_ci: bool
     truncated: bool = Field(description="GitHub cut the listing short, so counts are lower bounds")
-    python_files: list[str]
+    source_files: list[str]
 
 
 class FileContent(BaseModel):
@@ -110,8 +133,9 @@ class GitHubRepoTool(Tool[GitHubRepoInput, GitHubRepoOutput]):
     description: ClassVar[str] = (
         "Inspect a public GitHub repository without cloning it. Actions: 'get_metadata' returns "
         "size, primary language, default branch, stars, last push and archived flag. 'list_tree' "
-        "returns file counts, Python files per top-level directory, and notable files such as "
-        "dependency manifests, CI configuration and tests. 'read_file' returns the text of one "
+        "returns file counts, source files per language and per top-level directory, and notable "
+        "files such as dependency manifests, CI configuration and tests. 'read_file' returns the "
+        "text of one "
         "file, optionally limited to a line range, which is useful for looking at the code behind "
         "an issue another tool reported."
     )
@@ -195,34 +219,46 @@ def similar_paths(path: str, known: list[str]) -> list[str]:
 
 def digest_tree(tree: RepoTree) -> TreeInfo:
     """Reduce a raw listing to the facts that matter for planning an audit."""
-    python = [entry for entry in tree.entries if entry.path.endswith(".py")]
-    per_directory: dict[str, int] = {}
-    for entry in python:
+    source = [entry for entry in tree.entries if _is_source(entry.path)]
+    files: Counter[str] = Counter()
+    sizes: Counter[str] = Counter()
+    per_directory: Counter[str] = Counter()
+    for entry in source:
+        language = language_of(entry.path) or ""
+        files[language] += 1
+        sizes[language] += entry.size
         head, separator, _ = entry.path.partition("/")
-        key = head if separator else "."
-        per_directory[key] = per_directory.get(key, 0) + 1
+        per_directory[head if separator else "."] += 1
     paths = [entry.path for entry in tree.entries]
     return TreeInfo(
         file_count=len(paths),
-        python_file_count=len(python),
-        python_bytes=sum(entry.size for entry in python),
-        top_level_python=[
-            DirectoryStat(path=path, python_files=count)
-            for path, count in sorted(per_directory.items(), key=lambda item: -item[1])
+        source_file_count=len(source),
+        languages=[
+            LanguageStat(language=language, files=count, kb=sizes[language] // 1024)
+            for language, count in files.most_common()
+        ],
+        top_level_source=[
+            DirectoryStat(path=path, source_files=count)
+            for path, count in per_directory.most_common()
         ],
         notable_files=sorted(filter(_is_notable, paths), key=lambda p: (p.count("/"), p)),
-        has_tests=any(is_test_path(entry.path) for entry in python),
+        has_tests=any(is_test_path(entry.path) for entry in source),
         has_ci=any(_is_ci(path) for path in paths),
         truncated=tree.truncated,
-        python_files=[entry.path for entry in python],
+        source_files=[entry.path for entry in source],
     )
+
+
+def _is_source(path: str) -> bool:
+    return language_of(path) is not None and not is_skipped_path(path.split("/")[:-1])
 
 
 def _is_notable(path: str) -> bool:
     name = PurePosixPath(path).name.lower()
     return (
         is_dependency_manifest(path)
-        or name in _PACKAGING_FILES | _CONFIG_FILES
+        or name in _PACKAGING_FILES | _CONFIG_FILES | _BUILD_FILES
+        or name.endswith(".csproj")
         or name.startswith(("readme", "security", "license"))
         or _is_ci(path)
     )
@@ -259,12 +295,15 @@ def _summarize_metadata(meta: RepoMetadata, rate: RateLimit) -> str:
 
 def _summarize_tree(repo: str, tree: TreeInfo) -> str:
     directories = ", ".join(
-        f"{stat.path} ({stat.python_files})" for stat in tree.top_level_python[:_MAX_DIRECTORIES]
+        f"{stat.path} ({stat.source_files})" for stat in tree.top_level_source[:_MAX_DIRECTORIES]
+    )
+    languages = ", ".join(
+        f"{stat.language} {stat.files} files ({stat.kb} KB)" for stat in tree.languages
     )
     lines = [
-        f"{repo}: {tree.file_count} files, {tree.python_file_count} Python files "
-        f"({tree.python_bytes / 1024:.0f} KB of Python)",
-        f"Python files by top-level location: {directories or 'none'}",
+        f"{repo}: {tree.file_count} files, {tree.source_file_count} source files",
+        f"Languages: {languages or 'no source code in a known language'}",
+        f"Source files by top-level location: {directories or 'none'}",
         f"Tests present: {'yes' if tree.has_tests else 'no'}, "
         f"CI configuration present: {'yes' if tree.has_ci else 'no'}",
         "Notable files: " + (", ".join(tree.notable_files[:_MAX_NOTABLE]) or "none"),

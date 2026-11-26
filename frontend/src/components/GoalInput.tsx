@@ -105,7 +105,7 @@ export function GoalInput({ busy, error, onRun, onHistory }: Props) {
           className="flex items-center gap-2 rounded-full border border-accent-line bg-accent-soft/90 px-3 py-1 text-xs font-medium text-accent"
         >
           <span className="size-1.5 rounded-full bg-accent-bright" />
-          Autonomous audits for Python repositories on GitHub
+          Autonomous audits for code repositories on GitHub
         </motion.p>
         <motion.h1
           variants={item}
@@ -114,8 +114,9 @@ export function GoalInput({ busy, error, onRun, onHistory }: Props) {
           Audit a repository. <span className="text-accent">Trust every finding.</span>
         </motion.h1>
         <motion.p variants={item} className="mt-5 max-w-xl text-center text-[1.0625rem] leading-relaxed text-balance text-ink-2">
-          An agent that plans an audit of a Python repository, runs it with real tools, recovers when
-          something breaks, and cites evidence for every finding.
+          An agent that plans an audit of a repository in Python, JavaScript, Go, Rust and two dozen
+          other languages, runs it with real tools, recovers when something breaks, and cites evidence
+          for every finding.
         </motion.p>
 
         <LayoutGroup>

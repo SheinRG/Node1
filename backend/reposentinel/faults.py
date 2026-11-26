@@ -154,14 +154,14 @@ class _EmptyTreeTool(_ToolProxy):
         if args.action is GitHubAction.LIST_TREE and self._faults.fire("github_repo list_tree"):
             empty = TreeInfo(
                 file_count=0,
-                python_file_count=0,
-                python_bytes=0,
-                top_level_python=[],
+                source_file_count=0,
+                languages=[],
+                top_level_source=[],
                 notable_files=[],
                 has_tests=False,
                 has_ci=False,
                 truncated=False,
-                python_files=[],
+                source_files=[],
             )
             return output.model_copy(update={"tree": empty})
         return output
