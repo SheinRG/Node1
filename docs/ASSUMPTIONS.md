@@ -40,9 +40,9 @@ Everything an audit uses is fetched while it runs. Nothing is bundled or cached 
 
 ## Synthetic inputs
 
-- **Evaluation goals** (`backend/eval/run_eval.py`) were written by hand to cover one normal path and
-  five difficult ones. The repositories they name are real, except `pallets/quicksilver`, which was
-  chosen because it does not exist.
+- **Evaluation goals** (`backend/eval/run_eval.py`) were written by hand to cover two normal paths, a
+  Python and a TypeScript repository, and five difficult ones. The repositories they name are real,
+  except `pallets/quicksilver`, which was chosen because it does not exist.
 - **Analyzer fixtures** (`backend/tests/fixtures/`) are small hand-written files in the output format
   of ruff, radon and bandit.
 - **The hostile repository** in `backend/tests/test_analyzers.py` is created by the test itself.
