@@ -46,7 +46,7 @@ function Summary({ report }: { report: Report }) {
           <DownloadButton label="Markdown" href={markdownUrl(report.run_id)} />
         </div>
       </div>
-      <p className="mt-3 text-[0.9375rem] leading-relaxed text-zinc-200">{report.summary}</p>
+      <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink">{report.summary}</p>
       <p className="mt-4 font-mono text-[0.6875rem] text-muted">
         {report.model_used} | prompts {report.prompt_version} | run {report.run_id}
       </p>
@@ -63,7 +63,7 @@ function DownloadButton({ label, href, name }: { label: string; href: string; na
       href={href}
       download={name ?? true}
       whileTap={press}
-      className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-zinc-300 transition-colors hover:border-white/20 hover:text-white"
+      className="flex items-center gap-1.5 rounded-lg border border-line bg-subtle px-2.5 py-1.5 text-xs text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
     >
       <Download className="size-3.5" aria-hidden />
       {label}
@@ -74,12 +74,14 @@ function DownloadButton({ label, href, name }: { label: string; href: string; na
 function Recommendations({ report }: { report: Report }) {
   if (report.top_recommendations.length === 0) return null;
   return (
-    <motion.section variants={item}>
+    <motion.section variants={item} className="panel p-5">
       <h2 className="label mb-3">Top recommendations</h2>
-      <ol className="space-y-2.5">
+      <ol className="space-y-3">
         {report.top_recommendations.map((entry, index) => (
-          <li key={entry.action} className="flex gap-3.5 text-sm leading-relaxed text-zinc-300">
-            <span className="font-mono text-accent">{index + 1}</span>
+          <li key={entry.action} className="flex gap-3 text-sm leading-relaxed text-ink">
+            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft font-mono text-xs font-semibold text-accent">
+              {index + 1}
+            </span>
             <span>
               {entry.action}
               {entry.finding_ids.length > 0 && (
@@ -105,7 +107,7 @@ function Findings({ findings }: { findings: Finding[] }) {
     return (
       <motion.section variants={item}>
         <h2 className="label mb-3">Findings</h2>
-        <p className="flex items-center gap-2 text-sm text-zinc-400">
+        <p className="flex items-center gap-2 text-sm text-ink-2">
           <ShieldCheck className="size-4 text-accent" aria-hidden />
           This run reported no findings.
         </p>
@@ -116,7 +118,7 @@ function Findings({ findings }: { findings: Finding[] }) {
     <motion.section variants={item}>
       <h2 className="label mb-1">Findings</h2>
       <LayoutGroup id="findings">
-        <div role="tablist" aria-label="Category" className="flex flex-wrap border-b border-white/[0.07]">
+        <div role="tablist" aria-label="Category" className="flex flex-wrap border-b border-line">
           {(["all", ...categories] as Filter[]).map((name) => {
             const count = findings.filter((f) => name === "all" || f.category === name).length;
             return (
@@ -127,11 +129,11 @@ function Findings({ findings }: { findings: Finding[] }) {
                 aria-selected={filter === name}
                 onClick={() => setFilter(name)}
                 className={`relative px-3 py-2.5 text-[0.8125rem] transition-colors ${
-                  filter === name ? "text-white" : "text-muted hover:text-zinc-300"
+                  filter === name ? "text-ink" : "text-muted hover:text-ink"
                 }`}
               >
                 {name}
-                <span className="ml-1.5 font-mono text-[0.6875rem] text-zinc-600">{count}</span>
+                <span className="ml-1.5 font-mono text-[0.6875rem] text-faint">{count}</span>
                 {filter === name && (
                   <motion.span
                     layoutId="category-underline"
@@ -176,13 +178,13 @@ function Dismissed({ report }: { report: Report }) {
         {dismissed.map((entry) => (
           <li
             key={entry.warning}
-            className="rounded-xl border border-white/[0.07] px-4 py-3 text-[0.8125rem] leading-relaxed"
+            className="rounded-xl border border-line px-4 py-3 text-[0.8125rem] leading-relaxed"
           >
-            <p className="text-zinc-300">
+            <p className="text-ink-2">
               {entry.warning}
               <span className="ml-2 font-mono text-xs text-muted">{entry.evidence_ref}</span>
             </p>
-            <p className="mt-1 text-zinc-400">{entry.reason}</p>
+            <p className="mt-1 text-ink-2">{entry.reason}</p>
           </li>
         ))}
       </ul>
@@ -201,20 +203,20 @@ function RecoveryLog({ entries }: { entries: RecoveryEntry[] }) {
           {entries.map((entry, index) => (
             <li
               key={index}
-              className="rounded-xl border border-medium/20 bg-medium/[0.04] px-4 py-3 text-[0.8125rem] leading-relaxed"
+              className="rounded-xl border border-medium/20 bg-medium-soft px-4 py-3 text-[0.8125rem] leading-relaxed"
             >
-              <p className="text-zinc-200">
+              <p className="text-ink">
                 <span className="mr-2 font-mono text-xs text-medium">
                   {entry.step_id ?? entry.stage}
                   {entry.count > 1 && ` x${entry.count}`}
                 </span>
                 {entry.failure}
               </p>
-              <p className="mt-1.5 text-zinc-400">
+              <p className="mt-1.5 text-ink-2">
                 <span className="text-muted">Decision: </span>
                 {entry.action}
               </p>
-              <p className="mt-0.5 text-zinc-400">
+              <p className="mt-0.5 text-ink-2">
                 <span className="text-muted">Outcome: </span>
                 {entry.outcome}
               </p>

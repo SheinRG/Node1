@@ -1,13 +1,13 @@
-import { History } from "lucide-react";
-import { AnimatePresence, LayoutGroup, motion, MotionConfig } from "motion/react";
+import { AnimatePresence, LayoutGroup, MotionConfig } from "motion/react";
 import { useCallback, useState } from "react";
 import { startRun } from "./api/client";
 import { GoalInput } from "./components/GoalInput";
+import { LiveBackdrop } from "./components/LiveBackdrop";
 import { RunHistory } from "./components/RunHistory";
 import { RunView } from "./components/RunView";
-import { fade } from "./lib/motion";
 import { useHashRun } from "./lib/useHashRun";
 import { useRun } from "./lib/useRun";
+import { isLive } from "./state/runReducer";
 
 export function App() {
   const [runId, openRun] = useHashRun();
@@ -36,11 +36,12 @@ export function App() {
     setError(null);
     openRun(null);
   }, [openRun]);
+  const openHistory = useCallback(() => setHistoryOpen(true), []);
   const closeHistory = useCallback(() => setHistoryOpen(false), []);
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="backdrop" aria-hidden />
+      <LiveBackdrop active={Boolean(runId) && isLive(run.phase)} />
       <LayoutGroup>
         <AnimatePresence mode="popLayout" initial={false}>
           {runId ? (
@@ -48,7 +49,7 @@ export function App() {
               key="run"
               run={run}
               onNew={reset}
-              onHistory={() => setHistoryOpen(true)}
+              onHistory={openHistory}
               onAnswer={(answer) => void start(`${run.goal}\n\nClarification: ${answer}`, run.fault)}
             />
           ) : (
@@ -56,24 +57,12 @@ export function App() {
               key="landing"
               busy={busy}
               error={error}
+              onHistory={openHistory}
               onRun={(text, fault) => void start(text, fault)}
             />
           )}
         </AnimatePresence>
       </LayoutGroup>
-      {!runId && (
-        <motion.button
-          type="button"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={fade}
-          onClick={() => setHistoryOpen(true)}
-          className="fixed top-4 right-5 flex items-center gap-2 rounded-lg px-3 py-2 text-[0.8125rem] text-zinc-500 transition-colors hover:text-zinc-200"
-        >
-          <History className="size-4" aria-hidden />
-          History
-        </motion.button>
-      )}
       <RunHistory
         open={historyOpen}
         onClose={closeHistory}

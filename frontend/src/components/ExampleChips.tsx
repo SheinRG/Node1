@@ -36,7 +36,7 @@ export function ExampleChips({ onPick }: { onPick: (goal: string) => void }) {
             whileHover={lift}
             whileTap={press}
             onClick={() => onPick(goal)}
-            className="rounded-full border border-white/10 bg-white/[0.03] px-3.5 py-1.5 text-[0.8125rem] text-zinc-400 transition-colors hover:border-white/20 hover:text-zinc-100"
+            className="rounded-full border border-line bg-subtle px-3.5 py-1.5 text-[0.8125rem] text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
           >
             {label}
           </motion.button>
