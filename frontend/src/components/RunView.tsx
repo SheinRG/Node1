@@ -39,20 +39,20 @@ export function RunView({ run, onNew, onHistory, onAnswer }: Props) {
       exit={{ opacity: 0, transition: fade }}
       className="flex min-h-dvh flex-col lg:h-dvh"
     >
-      <header className="flex items-center gap-4 border-b border-white/[0.07] px-5 py-3">
+      <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b border-line/70 bg-surface/75 px-5 backdrop-blur-md">
         <Brand onClick={onNew} />
         <motion.p
           layoutId="goal"
           layout="position"
           transition={softSpring}
           title={run.goal}
-          className="hidden min-w-0 flex-1 truncate text-sm text-zinc-400 md:block"
+          className="hidden min-w-0 flex-1 truncate border-l border-line pl-4 text-sm text-ink-2 md:block"
         >
           {run.goal}
         </motion.p>
         <div className="ml-auto flex items-center gap-2">
           {run.fault && (
-            <span className="hidden items-center gap-1.5 rounded-full border border-medium/30 bg-medium/10 px-2.5 py-1 font-mono text-[0.6875rem] text-medium sm:flex">
+            <span className="hidden items-center gap-1.5 rounded-full border border-medium/30 bg-medium-soft px-2.5 py-1 font-mono text-[0.6875rem] text-medium sm:flex">
               <Zap className="size-3" aria-hidden />
               {run.fault}
             </span>
@@ -67,9 +67,9 @@ export function RunView({ run, onNew, onHistory, onAnswer }: Props) {
         variants={{ hidden: {}, show: { transition: { staggerChildren: 0.06 } } }}
         initial="hidden"
         animate="show"
-        className="grid min-h-0 flex-1 grid-cols-1 gap-6 px-5 py-5 lg:grid-cols-[19rem_minmax(0,1fr)_14rem]"
+        className="mx-auto grid min-h-0 w-full max-w-[100rem] flex-1 grid-cols-1 gap-5 px-5 py-5 lg:grid-cols-[19rem_minmax(0,1fr)_15rem]"
       >
-        <motion.div variants={item} className="min-h-0 lg:overflow-y-auto lg:pr-1">
+        <motion.div variants={item} className="panel min-h-0 p-4 lg:max-h-full lg:self-start lg:overflow-y-auto">
           <PlanTimeline
             steps={run.steps}
             reasoning={run.planReasoning}
@@ -78,7 +78,7 @@ export function RunView({ run, onNew, onHistory, onAnswer }: Props) {
           />
         </motion.div>
 
-        <motion.main variants={item} className="flex min-h-0 flex-col gap-4">
+        <motion.main variants={item} className="order-first flex min-h-0 flex-col gap-4 lg:order-none">
           <Tabs tab={tab} onChange={setTab} reportReady={run.reportReady} />
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
@@ -109,7 +109,7 @@ export function RunView({ run, onNew, onHistory, onAnswer }: Props) {
           </AnimatePresence>
         </motion.main>
 
-        <motion.div variants={item} className="min-h-0 lg:overflow-y-auto">
+        <motion.div variants={item} className="panel min-h-0 p-4 lg:max-h-full lg:self-start lg:overflow-y-auto">
           <StatsPanel run={run} />
         </motion.div>
       </motion.div>
@@ -128,7 +128,7 @@ function Tabs({
 }) {
   return (
     <LayoutGroup id="view">
-      <div role="tablist" aria-label="View" className="flex w-fit gap-1 rounded-xl bg-white/[0.04] p-1">
+      <div role="tablist" aria-label="View" className="flex w-fit gap-1 rounded-xl border border-line bg-subtle/90 p-1 backdrop-blur">
         {(["trace", "report"] as Tab[]).map((name) => (
           <button
             key={name}
@@ -138,14 +138,14 @@ function Tabs({
             disabled={name === "report" && !reportReady}
             onClick={() => onChange(name)}
             className={`relative rounded-lg px-4 py-1.5 text-[0.8125rem] font-medium transition-colors disabled:opacity-35 ${
-              tab === name ? "text-white" : "text-muted enabled:hover:text-zinc-300"
+              tab === name ? "text-ink" : "text-muted enabled:hover:text-ink"
             }`}
           >
             {tab === name && (
               <motion.span
                 layoutId="view-tab"
                 transition={softSpring}
-                className="absolute inset-0 rounded-lg bg-white/[0.08]"
+                className="absolute inset-0 rounded-lg bg-surface shadow-card"
               />
             )}
             <span className="relative capitalize">{name}</span>
@@ -157,7 +157,7 @@ function Tabs({
 }
 
 const PHASES: Record<RunPhase, { label: string; className: string }> = {
-  connecting: { label: "Connecting", className: "text-zinc-400" },
+  connecting: { label: "Connecting", className: "text-muted" },
   running: { label: "Running", className: "text-accent" },
   completed: { label: "Completed", className: "text-accent" },
   partial: { label: "Partial", className: "text-medium" },
@@ -176,7 +176,7 @@ function PhaseChip({ phase }: { phase: RunPhase }) {
       animate={{ opacity: 1, scale: 1 }}
       transition={spring}
       role="status"
-      className={`flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs whitespace-nowrap ${className}`}
+      className={`flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium whitespace-nowrap shadow-card ${className}`}
     >
       <span className={`size-1.5 rounded-full bg-current ${isLive(phase) ? "animate-pulse" : ""}`} />
       {label}
@@ -200,7 +200,7 @@ function IconButton({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="rounded-lg border border-white/10 p-2 text-zinc-400 transition-colors hover:border-white/20 hover:text-white"
+      className="rounded-lg border border-line bg-surface p-2 text-ink-2 shadow-card transition-colors hover:border-line-strong hover:text-ink"
     >
       {icon}
     </motion.button>

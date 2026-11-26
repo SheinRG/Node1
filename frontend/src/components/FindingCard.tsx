@@ -26,7 +26,7 @@ export const FindingCard = memo(function FindingCard({ finding }: { finding: Fin
       >
         <SeverityBadge severity={finding.severity} />
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium text-zinc-100">{finding.title}</span>
+          <span className="block text-sm font-medium text-ink">{finding.title}</span>
           <span className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted">
             <span>{finding.category}</span>
             {location && <span className="truncate font-mono">{location}</span>}
@@ -55,11 +55,11 @@ export const FindingCard = memo(function FindingCard({ finding }: { finding: Fin
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={fade}
-            className="space-y-4 border-t border-white/[0.06] px-4 py-4"
+            className="space-y-4 border-t border-line px-4 py-4"
           >
             <div>
               <h4 className="label mb-1.5">Evidence from {finding.evidence_ref}</h4>
-              <pre className="overflow-x-auto rounded-lg border border-white/[0.07] bg-black/40 px-3.5 py-3 font-mono text-[0.75rem] leading-relaxed whitespace-pre-wrap text-zinc-300">
+              <pre className="overflow-x-auto rounded-lg border border-line bg-subtle px-3.5 py-3 font-mono text-[0.75rem] leading-relaxed whitespace-pre-wrap text-ink-2">
                 {finding.evidence_excerpt}
               </pre>
             </div>

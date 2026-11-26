@@ -20,9 +20,9 @@ export function ClarificationCard({ question, onAnswer }: Props) {
         event.preventDefault();
         if (answer.trim()) onAnswer(answer.trim());
       }}
-      className="mt-4 rounded-2xl border border-accent/30 bg-accent/[0.05] p-5"
+      className="mt-4 rounded-2xl border border-accent/30 bg-accent-soft p-5"
     >
-      <label htmlFor="answer" className="flex gap-3 text-sm leading-relaxed text-zinc-100">
+      <label htmlFor="answer" className="flex gap-3 text-sm leading-relaxed text-ink">
         <MessageCircleQuestion className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
         {question}
       </label>
@@ -34,13 +34,13 @@ export function ClarificationCard({ question, onAnswer }: Props) {
           maxLength={500}
           onChange={(event) => setAnswer(event.target.value)}
           placeholder="https://github.com/owner/repo"
-          className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600"
+          className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-faint"
         />
         <motion.button
           type="submit"
           whileTap={press}
           disabled={!answer.trim()}
-          className="flex items-center gap-1.5 rounded-lg bg-accent px-3.5 text-sm font-semibold text-black disabled:opacity-35"
+          className="flex items-center gap-1.5 rounded-lg bg-accent px-3.5 text-sm font-semibold text-white disabled:opacity-35"
         >
           Answer
           <ArrowRight className="size-4" aria-hidden />

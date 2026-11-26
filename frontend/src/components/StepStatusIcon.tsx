@@ -3,12 +3,12 @@ import { fade, spring } from "../lib/motion";
 import type { StepStatus } from "../types/events";
 
 const COLOR: Record<StepStatus, string> = {
-  pending: "#52525b",
+  pending: "var(--color-faint)",
   running: "var(--color-accent)",
   done: "var(--color-accent)",
   retried: "var(--color-medium)",
   failed: "var(--color-critical)",
-  skipped: "#71717a",
+  skipped: "var(--color-muted)",
 };
 
 const draw = {
